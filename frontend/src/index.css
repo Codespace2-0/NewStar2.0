@@ -55,11 +55,6 @@ a.active hr {
   display: none;
 }
 
-.glow-star {
-  filter: drop-shadow(0 4px 4px rgb(199, 181, 19));
-}
-
-
 @media (max-width:640px) {
   a.active {
     background-color: black;

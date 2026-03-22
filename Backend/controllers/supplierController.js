@@ -3,10 +3,14 @@ import { v2 as cloudinary } from "cloudinary";
 
 // Add Supplier
 export const addSupplier = async (req, res) => {
-  
   try {
-
-    const { supplierName, supplierEmail, supplierNumber, supplierAddress, supplierType } = req.body;
+    const {
+      supplierName,
+      supplierEmail,
+      supplierNumber,
+      supplierAddress,
+      supplierType,
+    } = req.body;
     let imageUrl = "";
 
     if (req.file) {
@@ -41,7 +45,7 @@ export const addSupplier = async (req, res) => {
 export const getAllSuppliers = async (req, res) => {
   try {
     const suppliers = await Supplier.find();
-    res.status(200).json(suppliers);
+    res.status(200).json({ success: true, suppliers });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -61,26 +65,37 @@ export const getSupplier = async (req, res) => {
 // Update Supplier
 export const updateSupplier = async (req, res) => {
   try {
-    const { supName, supEmail,  supType, supPhone, supAddress } = req.body;
+    const { supName, supEmail, supType, supPhone, supAddress } = req.body;
 
     let imageUrl = "";
-        if (req.file) {
-          try {
-            const result = await cloudinary.uploader.upload(req.file.path);
-            imageUrl = result.secure_url;
-          } catch (uploadError) {
-            console.error("Cloudinary Upload Error:", uploadError);
-            return res.status(500).json({ error: "Failed to upload image" });
-          }
-        }else if(req.body.image){
-          imageUrl = req.body.image;
-        }
+    if (req.file) {
+      try {
+        const result = await cloudinary.uploader.upload(req.file.path);
+        imageUrl = result.secure_url;
+      } catch (uploadError) {
+        console.error("Cloudinary Upload Error:", uploadError);
+        return res.status(500).json({ error: "Failed to upload image" });
+      }
+    } else if (req.body.image) {
+      imageUrl = req.body.image;
+    }
 
+    let updatedFields = {
+      supplierName: supName,
+      supplierEmail: supEmail,
+      supplierType: supType,
+      supplierNumber: supPhone,
+      supplierAddress: supAddress,
+      image: imageUrl,
+    };
 
-      let updatedFields = {supplierName:supName, supplierEmail:supEmail,  supplierType:supType, supplierNumber:supPhone, supplierAddress:supAddress,image:imageUrl};
-
-    const updatedSupplier = await Supplier.findByIdAndUpdate(req.params.id, updatedFields, { new: true });
-    if (!updatedSupplier) return res.status(404).json({ error: "Supplier not found" });
+    const updatedSupplier = await Supplier.findByIdAndUpdate(
+      req.params.id,
+      updatedFields,
+      { new: true },
+    );
+    if (!updatedSupplier)
+      return res.status(404).json({ error: "Supplier not found" });
     res.status(200).json(updatedSupplier);
   } catch (error) {
     res.status(500).json({ error: error.message });

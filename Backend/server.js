@@ -1,5 +1,4 @@
 import express from 'express';
-import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import cors from 'cors';
 import morgan from 'morgan';
@@ -14,9 +13,6 @@ import supplierRoutes from "./routes/supplierRouter.js";
 import shopReviewRoute from "./routes/shopReviewRoute.js";
 import cartRoute from "./routes/cartRoute.js";
 import orderRoute from "./routes/orderRoute.js";
-import productReviewRoute from "./routes/ProductReviewRoute.js";
-import dashboardRoutes from "./routes/dashboardRoutes.js";
-import todoRoutes from './routes/todoRoutes.js';
 
 // Load environment variables
 dotenv.config();
@@ -37,11 +33,6 @@ app.use(cors());
 app.use(morgan('dev'));
 app.use(cookieParser());
 
-// MongoDB connection
-mongoose.connect(process.env.MONGO_URI, { useNewUrlParser: true, useUnifiedTopology: true })
-    .then(() => console.log('MongoDB connected'))
-    .catch((error) => console.log(error));
-
 // Default route
 app.use('/api/users', userRoutes);
 
@@ -53,9 +44,7 @@ app.use("/api/suppliers", supplierRoutes);
 app.use("/api/reviews", shopReviewRoute);
 app.use("/api/orders", orderRoute);
 app.use("/api/cart", cartRoute);
-app.use("/api/productreviews",productReviewRoute);
-app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/todos',todoRoutes)
+
 
 //start server or Port
 const PORT = process.env.PORT || 5000;

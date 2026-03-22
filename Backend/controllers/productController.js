@@ -13,6 +13,8 @@ const addProduct = async (req, res) => {
       sizes,
       bestseller,
       productId,
+      stock,
+      supplier,
     } = req.body;
 
     const image1 = req.files.image1 && req.files.image1[0];
@@ -21,7 +23,7 @@ const addProduct = async (req, res) => {
     const image4 = req.files.image4 && req.files.image4[0];
 
     const images = [image1, image2, image3, image4].filter(
-      (item) => item !== undefined
+      (item) => item !== undefined,
     );
 
     let imagesUrl = await Promise.all(
@@ -30,7 +32,7 @@ const addProduct = async (req, res) => {
           resource_type: "image",
         });
         return result.secure_url;
-      })
+      }),
     );
 
     const productData = {
@@ -42,6 +44,8 @@ const addProduct = async (req, res) => {
       bestseller: bestseller === "true" ? true : false,
       sizes: JSON.parse(sizes),
       image: imagesUrl,
+      stock: Number(stock),
+      supplier: supplier,
       date: Date.now(),
     };
 
@@ -72,7 +76,9 @@ const addProduct = async (req, res) => {
 // function for list product
 const listProducts = async (req, res) => {
   try {
-    const products = await productModel.find({});
+    const products = await productModel
+      .find({})
+      .populate("supplier", "supplierName");
     res.json({ success: true, products });
   } catch (error) {
     console.log(error);
@@ -102,44 +108,5 @@ const singleProduct = async (req, res) => {
     res.json({ success: false, message: error.message });
   }
 };
-
-// GET /api/products/random-set
-export const getRandomTopAndBottomWear = async (req, res) => {
-  try {
-    // Find all products in the topwear subcategory
-    const topwearProducts = await productModel.find({
-      category: { $regex: '^men|boy$', $options: 'i' },
-      subCategory: { $regex: '^topwear$', $options: 'i' }
-    });
-    
-    const bottomwearProducts = await productModel.find({
-      category: { $regex: '^men|boy$', $options: 'i' },
-      subCategory: { $regex: '^bottomwear$', $options: 'i' }
-    });
-    
-
-    // Check if any topwear products were found
-    if (!topwearProducts.length||!bottomwearProducts) {
-      return res.status(404).json({
-        error: 'Could not find any topwear or bottomwear products'
-      });
-    }
-
-    // Get a random product from the topwear products list
-    const randomTopwear = topwearProducts[Math.floor(Math.random() * topwearProducts.length)];
-    const randomBottomwear = bottomwearProducts[Math.floor(Math.random() * bottomwearProducts.length)];
-
-    // Send the random topwear product as the response
-    res.json({ topwear: randomTopwear,bottomwear:randomBottomwear });
-    console.log(randomTopwear.name); // Log the name of the selected product
-    console.log(randomBottomwear.name);
-  } catch (err) {
-    // Handle any errors and return a server error response
-    console.error('Error fetching random product:', err.message);
-    res.status(500).json({ error: 'Server error' });
-  }
-};
-
-
 
 export { listProducts, addProduct, removeProduct, singleProduct };

@@ -4,7 +4,6 @@ import {
   listProducts,
   removeProduct,
   singleProduct,
-  getRandomTopAndBottomWear
 } from "../controllers/productController.js";
 import upload from "../middleware/multer.js";
 
@@ -23,6 +22,5 @@ productRouter.post(
 productRouter.post("/remove", removeProduct);
 productRouter.post("/single", singleProduct);
 productRouter.get("/list", listProducts);
-productRouter.get("/random",getRandomTopAndBottomWear);
 
 export default productRouter;

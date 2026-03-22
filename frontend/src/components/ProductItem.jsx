@@ -10,9 +10,9 @@ const ProductItem = ({ id, image, name, price, rating, numReviews }) => {
     <Link
       to={`/product/${id}`}
       onClick={() => window.scrollTo(0, 0)}
-      className="text-gray-700 dark:text-gray-200 cursor-pointer"
+      className="text-gray-700 cursor-pointer"
     >
-      <div className=" overflow-hidden rounded-lg shadow-md ">
+      <div className=" overflow-hidden rounded-lg shadow-md">
         <img
           className="hover:scale-95 rounded-lg transition ease-in-out"
           src={image[0]}

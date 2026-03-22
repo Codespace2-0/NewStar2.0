@@ -1,8 +1,6 @@
 import Employee from "../models/Employee.js";
 import bcrypt from "bcryptjs";
 import { v2 as cloudinary } from "cloudinary";
-import { sendWhatsappMessage } from "../utils/whatsappMessage.js";
-import { sendEmployeeAccountEmail } from "../utils/mailer.js";
 
 // Create Employee
 export const addEmployee = async (req, res) => {
@@ -47,15 +45,6 @@ export const addEmployee = async (req, res) => {
     });
     
     await newEmployee.save();
-
-    //Send WhatsApp message
-    await sendWhatsappMessage(
-      phone,
-      `Hello ${empName}, your Employee account has been created.\n\nEmail: ${empEmail}\nPassword: ${empPassword} \n \n please don't share the Credentials with anyone or lose this`
-    );
-
-    await sendEmployeeAccountEmail({ empName, empEmail, empPassword });
-
     res.status(201).json({ message: "Employee added successfully." });
   } catch (error) {
     res.status(500).json({ message: error.message });

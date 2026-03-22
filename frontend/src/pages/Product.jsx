@@ -1,196 +1,208 @@
-import  { useContext, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import React, { useContext, useEffect, useState } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { ShopContext } from '../context/ShopContext';
 import { assets } from '../assets/assets';
 import RelatedProducts from '../components/RelatedProducts';
-import ProductDetailsTabs from '../components/ProductDetailsTab';
-import Rating from '../components/Rating';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const Product = () => {
-  const { productId } = useParams();
-  const { products, currency,reviewStats } = useContext(ShopContext);
-  const [productData, setProductData] = useState(null);
-  const [size, setSize] = useState("");
-  const [image, setImage] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState(null);
-  const userId = localStorage.getItem("userId");
+    const { productId } = useParams();
+    const navigate = useNavigate();
+    const { products, currency } = useContext(ShopContext);
+    const [productData, setProductData] = useState(null);
+    const [size, setSize] = useState("");
+    const [image, setImage] = useState("");
+    const [quantity, setQuantity] = useState(1);
+    const [loading, setLoading] = useState(false);
+    const [message, setMessage] = useState(null);
+    const userId = localStorage.getItem("userId");
 
-  const handleAddToCart = async () => {
-    if (!userId) {
-      window.location.href = "/login";
-      return;
-    }
+    const brandBlue = "#003366";
 
-    if (productData.sizes && productData.sizes.length > 0 && !size) {
-      setMessage({ type: "error", text: "Please select a size" });
-      return;
-    }
+    const handleAddToCart = async () => {
+        if (!userId) {
+            navigate("/login");
+            return;
+        }
 
-    try {
-      setLoading(true);
-      setMessage(null);
+        if (productData.sizes && productData.sizes.length > 0 && !size) {
+            setMessage({ type: "error", text: "Please select a size to continue" });
+            return;
+        }
 
-      const response = await fetch("http://localhost:5000/api/cart/addToCart", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          userId,
-          productId: productData._id,
-          quantity,
-          size // This will now be properly used in the backend
-        }),
-      });
+        try {
+            setLoading(true);
+            const response = await fetch("http://localhost:5000/api/cart/addToCart", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    userId,
+                    productId: productData._id,
+                    quantity,
+                    size 
+                }),
+            });
 
-      
+            const data = await response.json();
+            if (data.success) {
+                setMessage({ type: "success", text: "Successfully added to your collection" });
+            } else {
+                setMessage({ type: "error", text: data.message });
+            }
+        } catch (error) {
+            setMessage({ type: "error", text: "Connectivity error. Please try again." });
+        } finally {
+            setLoading(false);
+        }
+    };
 
-      const data = await response.json();
-      
-      if (data.success) {
-        setMessage({ type: "success", text: "Added to cart successfully" });
-      } else {
-        setMessage({ type: "error", text: data.message || "Failed to add to cart" });
-      }
-    } catch (error) {
-      console.error("Add to cart error:", error);
-      setMessage({ type: "error", text: "Failed to add to cart. Please try again." });
-    } finally {
-      setLoading(false);
-    }
-  };
+    useEffect(() => {
+        if (products.length > 0) {
+            const foundProduct = products.find(item => item._id === productId);
+            if (foundProduct) {
+                setProductData(foundProduct);
+                setImage(foundProduct.image[0]);
+                if (foundProduct.sizes?.length > 0) setSize(foundProduct.sizes[0]);
+            }
+        }
+    }, [productId, products]);
 
-  const handleClick = () => {
-    handleAddToCart();     // your existing logic
-  };
+    return productData ? (
+        <div className='pt-32 px-4 sm:px-[5vw] md:px-[7vw] lg:px-[5vw] mb-20'>
+            
+            {/* Main Product Layout */}
+            <div className='flex gap-16 flex-col lg:flex-row'>
+                
+                {/* --- Left: Image Section --- */}
+                <div className='flex-1 flex flex-col-reverse gap-4 md:flex-row'>
+                    <div className='flex md:flex-col overflow-x-auto justify-between md:justify-start md:w-[18%] w-full gap-3'>
+                        {productData.image.map((item, index) => (
+                            <motion.img 
+                                whileHover={{ scale: 1.05 }}
+                                key={index} 
+                                onClick={() => setImage(item)} 
+                                className={`w-[22%] md:w-full cursor-pointer rounded-sm transition-all duration-300 ${item === image ? 'ring-1 ring-[#003366] opacity-100' : 'opacity-60 hover:opacity-100'}`} 
+                                src={item} 
+                                alt="View" 
+                            />
+                        ))}
+                    </div>
+                    <div className='flex-1 bg-[#FDFBF7] p-4 rounded-sm'>
+                        <motion.img 
+                            key={image}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            className='w-full h-auto object-cover' 
+                            src={image} 
+                            alt={productData.name} 
+                        />
+                    </div>
+                </div>
 
-  useEffect(() => {
-    if (message && message.type === "success") {
-      const timer = setTimeout(() => setMessage(null), 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [message]);
+                {/* --- Right: Product Details --- */}
+                <div className='flex-1 py-2'>
+                    <h1 className='text-3xl font-bold tracking-tight uppercase' style={{ color: brandBlue }}>{productData.name}</h1>
+                    
+                    {/* Rating & Reviews */}
+                    <div className='flex items-center gap-1 mt-4'>
+                        {[...Array(4)].map((_, i) => (
+                            <img key={i} className='w-3' src={assets.star_icon} alt="star" />
+                        ))}
+                        <img className='w-3 opacity-30' src={assets.star_icon} alt="star" />
+                        <p className='pl-3 text-xs font-bold text-gray-400 tracking-widest'>(122 REVIEWS)</p>
+                    </div>
 
+                    <p className='mt-8 text-2xl font-light' style={{ color: brandBlue }}>{currency} {productData.price.toLocaleString()}</p>
+                    <p className='mt-6 text-gray-500 text-sm leading-relaxed md:w-11/12'>{productData.description}</p>
+                    
+                    {/* Size Selector */}
+                    {productData.sizes?.length > 0 && (
+                        <div className='my-10'>
+                            <p className='text-xs font-bold tracking-[0.2em] uppercase mb-4' style={{ color: brandBlue }}>Select Size</p>
+                            <div className='flex gap-3'>
+                                {productData.sizes.map((item, index) => (
+                                    <button 
+                                        key={index} 
+                                        onClick={() => setSize(item)} 
+                                        className={`w-12 h-12 flex items-center justify-center text-[10px] font-bold border transition-all duration-300 ${item === size ? "bg-[#003366] text-white border-[#003366]" : "bg-white text-gray-600 border-gray-200 hover:border-black"}`}
+                                    >
+                                        {item}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                    
+                    {/* Quantity & Actions */}
+                    <div className='flex flex-col sm:flex-row items-center gap-6 mb-10'>
+                        <div className='flex items-center border border-gray-200'>
+                            <button className='px-4 py-3 hover:bg-gray-50' onClick={() => setQuantity(Math.max(1, quantity - 1))}>-</button>
+                            <span className='px-6 py-3 text-xs font-bold'>{quantity}</span>
+                            <button className='px-4 py-3 hover:bg-gray-50' onClick={() => setQuantity(quantity + 1)}>+</button>
+                        </div>
+                        
+                        <button 
+                            onClick={handleAddToCart} 
+                            className='flex-1 w-full sm:w-auto bg-[#003366] text-white px-12 py-4 text-[11px] font-bold tracking-[0.2em] hover:opacity-80 transition-all duration-500 shadow-xl shadow-[#003366]/10 disabled:bg-gray-300'
+                            disabled={loading}
+                        >
+                            {loading ? "ADDING..." : "ADD TO CART"}
+                        </button>
+                    </div>
 
-  const fetchProductData = () => {
-    const foundProduct = products.find(item => item._id === productId);
-    if (foundProduct) {
-      setProductData(foundProduct);
-      setImage(foundProduct.image[0]);
-      if (foundProduct.sizes && foundProduct.sizes.length > 0) {
-        setSize(foundProduct.sizes[0]);
-      }
-    }
-  };
+                    {/* Dynamic Message Display */}
+                    <AnimatePresence>
+                        {message && (
+                            <motion.div 
+                                initial={{ opacity: 0, y: -10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0 }}
+                                className={`p-4 text-[11px] font-bold tracking-widest text-center uppercase mb-6 ${message.type === "success" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}
+                            >
+                                {message.text}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
 
-  useEffect(() => {
-    fetchProductData();
-  }, [productId, products]);
+                    <hr className='border-gray-100' />
 
-  return productData ? (
-    <div className='border-t-2 pt-10 transition-opacity ease-in duration-500 opacity-100 my-20 mx-20 '>
-      {/* Product display code - unchanged */}
-      <div className='flex gap-12 sm:gap-12 flex-col sm:flex-row '>
-        <div className='flex-1 flex flex-col-reverse gap-3 sm:flex-row'>
-          <div className='flex sm:flex-col overflow-x-auto sm:overflow-y-scroll justify-between sm:justify-normal sm:w-[18.7%] w-full'>
-            {productData.image.map((item, index) => (
-              <img 
-                key={index} 
-                onClick={() => setImage(item)} 
-                className={`w-[24%] sm:w-full sm:mb-3 flex-shrink-0 cursor-pointer rounded-xl ${item === image ? 'border-2 border-[#5FBD4C] dark:border-[#4e8351]' : ''}`} 
-                src={item} 
-                alt={`${productData.name} view ${index + 1}`} 
-              />
-            ))}
-          </div>
-          <div className='w-full sm:w-[80%] '>
-            <img className='w-full h-auto rounded-xl' src={image} alt={productData.name} />
-          </div>
+                    {/* Selling Points */}
+                    <div className='grid grid-cols-1 sm:grid-cols-3 gap-4 mt-8'>
+                        <div className='flex flex-col items-center sm:items-start text-center sm:text-left gap-1'>
+                            <p className='text-[10px] font-bold uppercase tracking-widest'>Original</p>
+                            <p className='text-[9px] text-gray-400'>100% Quality Guaranteed</p>
+                        </div>
+                        <div className='flex flex-col items-center sm:items-start text-center sm:text-left gap-1'>
+                            <p className='text-[10px] font-bold uppercase tracking-widest'>Secure</p>
+                            <p className='text-[9px] text-gray-400'>Cash on Delivery Available</p>
+                        </div>
+                        <div className='flex flex-col items-center sm:items-start text-center sm:text-left gap-1'>
+                            <p className='text-[10px] font-bold uppercase tracking-widest'>Exchange</p>
+                            <p className='text-[9px] text-gray-400'>7-Day Easy Return Policy</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Tabs Section */}
+            <div className='mt-24'>
+                <div className='flex border-b border-gray-100'>
+                    <button className='px-10 py-4 text-[11px] font-bold tracking-[0.2em] border-b-2 border-[#003366] text-[#003366]'>DESCRIPTION</button>
+                    <button className='px-10 py-4 text-[11px] font-bold tracking-[0.2em] text-gray-400'>REVIEWS (122)</button>
+                </div>
+                <div className='p-8 md:p-12 text-sm text-gray-500 leading-relaxed bg-[#FDFBF7]'>
+                    <p className='mb-6'>Our <strong>New Star</strong> garments are crafted with the utmost care, ensuring that style never comes at the cost of comfort. Each piece undergoes rigorous quality testing to stand up to the most adventurous little stars.</p>
+                    <p>Designed with premium, breathable fabrics, this piece ensures all-day comfort for your child while maintaining a sophisticated boutique aesthetic that is perfect for any occasion.</p>
+                </div>
+            </div>
+
+            <RelatedProducts category={productData.category} subCategory={productData.subCategory} />
         </div>
-
-        {/* Product Info */}
-        <div className='flex-1 '>
-          <h1 className='font-medium text-4xl mt-2 mb-4 dark:text-gray-100'>{productData.name}</h1>
-          <div className='flex items-center gap-1 mt-2'>
-            <Rating value={reviewStats.average} />
-            <p className='dark:text-gray-200'>({reviewStats.total})</p>
-          </div>
-          <p className='mt-5 text-2xl font-medium dark:text-gray-200'>{currency}{productData.price}.00</p>
-          <p className='mt-5 text-gray-500 md:w-4/5 dark:text-gray-400'>{productData.description}</p>
-          
-          {/* Size selection */}
-          {productData.sizes && productData.sizes.length > 0 ? (
-            <div className='flex flex-col gap-4 my-8'>
-              <p className='dark:text-gray-300'>Select Size</p>
-              <div className='flex gap-2'>
-                {productData.sizes.map((item, index) => (
-                  <button 
-                    key={index} 
-                    onClick={() => setSize(item)} 
-                    className={`border py-2 px-4  rounded-lg ${item === size ? "bg-black text-gray-100 dark:bg-white dark:text-gray-900" : "dark:text-gray-100"}`}
-                  >
-                    {item}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-          
-          {/* Quantity adjustment */}
-          <div className='flex flex-row gap-12 items-center  mb-6'>
-            <div className='flex flex-row gap-4'>
-              <span className='dark:text-gray-300'>Quantity : </span>
-              <div className='flex items-center border  border-gray-600 dark:border-gray-100 rounded-2xl dark:text-gray-200'>
-              <button 
-                className='px-3 py-1 bg-gray-100 dark:bg-[#0e0e18]  rounded-2xl'
-                onClick={() => setQuantity(Math.max(1, quantity - 1))}
-              >
-                -
-              </button>
-              <span className='px-4 py-1'>{quantity}</span>
-              <button 
-                className='px-3 py-1 bg-gray-100 dark:bg-[#0e0e18] rounded-2xl '
-                onClick={() => setQuantity(quantity + 1)}
-              >
-                +
-              </button>
-              </div>
-            </div>
-            <button 
-            onClick={handleClick} 
-            className='bg-black text-white dark:bg-white dark:text-black px-14 py-2 text-sm active:bg-gray-700 disabled:bg-gray-400 rounded-2xl'
-            disabled={loading}
-          >
-            {loading ? "ADDING..." : "ADD TO CART"}
-          </button>
-          </div>
-          
-          
-
-          {message && (
-            <div className={`mt-4 p-2 text-center ${
-              message.type === "success" ? "bg-green-100 text-green-800 " : "bg-red-100 text-red-800"
-            }`}>
-              {message.text}
-            </div>
-          )}
-
-          <hr className='mt-8 w-full' />
+    ) : (
+        <div className='flex justify-center items-center h-screen'>
+            <div className='animate-pulse text-[#003366] tracking-[0.5em] font-bold'>NEW STAR...</div>
         </div>
-      </div>
-
-      {/* Product description - unchanged */}
-      <ProductDetailsTabs ProId={productId}/>
-
-      <RelatedProducts category={productData.category} subCategory={productData.subCategory} />
-    </div>
-  ) : (
-    <div className='flex justify-center items-center h-64'>
-      <p>Loading product...</p>
-    </div>
-  );
+    );
 }
 
 export default Product;

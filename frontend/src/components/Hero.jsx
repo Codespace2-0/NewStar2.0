@@ -1,53 +1,119 @@
 import { useState, useEffect } from 'react';
 import { assets } from '../assets/assets';
 import { Link } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const images = [
+    assets.hero_img,
     assets.hero_img1,
     assets.hero_img2,
     assets.hero_img3,
-    assets.hero_img4,
 ];
 
 const Hero = () => {
-    const [currentImageIndex, setCurrentImageIndex] = useState(0);
+    const [current, setCurrent] = useState(0);
+    const brandBlue = "#003366"; // New Star Signature Blue
 
+    // Auto-play logic
     useEffect(() => {
-        const interval = setInterval(() => {
-            setCurrentImageIndex((prevIndex) => (prevIndex + 1) % images.length);
-        }, 5000);
-
-        return () => clearInterval(interval);
+        const timer = setInterval(() => {
+            setCurrent((prev) => (prev + 1) % images.length);
+        }, 6000);
+        return () => clearInterval(timer);
     }, []);
 
     return (
-        <div className='relative   sm:mt-20 w-full h-[550px] sm:h-[400px] md:h-[500px] lg:h-[400px]flex items-center justify-start text-white '>
-            {/* Background Image */}
-            <div 
-                className='absolute inset-0 w-full h-full bg-cover bg-center transition-all duration-1000  '
-                style={{ backgroundImage: `url(${images[currentImageIndex]})` }}
-            ></div>
+        <section className='relative w-full h-[600px] md:h-[700px] flex items-center overflow-hidden bg-[#F2EDE4]'>
+            
+            {/* Background Image Layer with Smart Animation */}
+            <AnimatePresence mode="wait">
+                <motion.div
+                    key={current}
+                    initial={{ opacity: 0, scale: 1.05 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 1.2, ease: "easeInOut" }}
+                    className='absolute inset-0 w-full h-full bg-cover bg-center'
+                    style={{ backgroundImage: `url(${images[current]})` }}
+                />
+            </AnimatePresence>
 
-            {/* Overlay */}
-            <div className='absolute inset-0 bg-black bg-opacity-40'></div>
+            {/* Editorial Gradient Overlay */}
+            <div className='absolute inset-0 bg-gradient-to-r from-white/40 via-transparent to-transparent md:from-white/60'></div>
 
-            {/* Text Content */}
-            <div className='relative z-10 max-w-[60%] sm:max-w-[50%] md:max-w-[40%] lg:max-w-[34%] ml-6 sm:ml-12 text-left pt-40 md:pt-10 sm:pt-10 lg:pt-10 '>
-                <div className='flex items-center gap-2'>
-                    <p className='changa-one-regular font-bold   text-black  md:text-5xl text-4xl lg:py-4'>ADORABLE OUTFITS FOR YOUR LITTLE ONES</p>
-                </div>
-                <h1 className='salsa-regular  lg:text-[14px] sm:text-[12px] text-[10px] leading-relaxed max-w-[70%] py-7 sm:py-7'>Dress Your Kids in the Cutest Comfiest Outfits Made from Soft ,High Quality Fabrics.Our Collection Blends Style,Comfort and Safety to Keep Your Little Ones Happy </h1>
-                <div className='flex items-center gap-2 lg:py-3'>
-                    <Link to="/collection">
-                        <button className="flex items-center gap-2 lg:px-7 px-6 py-1 rounded-full border border-[#5FBD4C] hover:border-white text-white font-semibold text-[10px] sm:text-[12px] md:text-[10px] lg:text-[14px] bg-[#5FBD4C] hover:bg-[white] hover:text-black transition ">
-                            SHOP NOW
-                        </button>
-                    </Link>
+            {/* Content Container */}
+            <div className='container mx-auto relative z-10 px-6 sm:px-[5vw] md:px-[7vw] lg:px-[5vw]'>
+                <div className='max-w-xl'>
+                    
+                    {/* Animated Badge */}
+                    <motion.div 
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.2 }}
+                        className='flex items-center gap-2 mb-4'
+                    >
+                        <span className='w-8 h-[1px]' style={{ backgroundColor: brandBlue }}></span>
+                        <p className='font-bold tracking-[0.3em] text-[10px] sm:text-xs uppercase' style={{ color: brandBlue }}>
+                            ESTABLISHED 2026
+                        </p>
+                    </motion.div>
+
+                    {/* Main Heading - Boutique Style */}
+                    <motion.h1 
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.4 }}
+                        className='text-4xl md:text-6xl lg:text-7xl font-bold leading-[1.1] mb-6'
+                        style={{ color: brandBlue }}
+                    >
+                        TIMELESS STYLE <br /> 
+                        <span className='font-serif italic font-normal opacity-80'>For Little Stars</span>
+                    </motion.h1>
+
+                    {/* Subtext */}
+                    <motion.p 
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ delay: 0.6 }}
+                        className='text-sm md:text-base text-gray-700 mb-10 max-w-md leading-relaxed tracking-wide'
+                    >
+                        Curating a world of comfort and elegance. Discover our handpicked collection of premium fabrics designed for the adventures of childhood.
+                    </motion.p>
+
+                    {/* CTA Button - Professional Navy Style */}
+                    <motion.div 
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.8 }}
+                    >
+                        <Link to="/collection">
+                            <motion.button 
+                                whileHover={{ scale: 1.02, backgroundColor: "#003366b3" }}
+                                whileTap={{ scale: 0.98 }}
+                                className="px-12 py-4 bg-[#003366] text-white font-bold text-[11px] tracking-[0.2em] transition-all duration-300 shadow-xl"
+                            >
+                                SHOP THE COLLECTION
+                            </motion.button>
+                        </Link>
+                    </motion.div>
                 </div>
             </div>
-        </div>
+
+            {/* Navigation Indicators - Minimalist Style */}
+            <div className='absolute bottom-12 right-12 flex gap-4 z-20'>
+                {images.map((_, index) => (
+                    <button
+                        key={index}
+                        onClick={() => setCurrent(index)}
+                        className={`transition-all duration-500 rounded-full ${
+                            current === index ? "w-12 h-[2px] bg-[#003366]" : "w-6 h-[2px] bg-gray-300"
+                        }`}
+                        aria-label={`Slide ${index + 1}`}
+                    />
+                ))}
+            </div>
+        </section>
     );
 }
 
 export default Hero;
-

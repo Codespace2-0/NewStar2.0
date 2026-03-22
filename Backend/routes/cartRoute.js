@@ -9,5 +9,4 @@ router.post("/updateCartItem", updateCartItem);
 router.post("/removeFromCart", removeFromCart);
 router.post("/clearCart", clearCart);
 
-
 export default router;

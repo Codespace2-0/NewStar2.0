@@ -1,226 +1,254 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ToastContainer, toast } from 'react-toastify';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+import { motion, AnimatePresence } from "framer-motion";
 
 const Login = () => {
-    const [currentState, setCurrentState] = useState('LOGIN');
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
-    const [success, setSuccess] = useState(null);
-    const navigate = useNavigate();
+  const [currentState, setCurrentState] = useState("LOGIN");
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
-    const onSubmitLoginHandler = async (e) => {
-        e.preventDefault();
+  // Maisonette Theme Colors
+  const maisonetteBlue = "#003366";
+  const maisonetteCream = "#F2EDE4";
 
-        const userData = {
-            email: e.target.loginEmail.value,
-            password: e.target.loginPassword.value
-        }
-
-        console.log(userData, "USER");
-
-        try {
-            console.log("HER RES");
-            setLoading(true);
-            const response = await fetch('http://localhost:5000/api/users/login', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(userData),
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                setSuccess(data.message);
-                if(data.user){
-                    localStorage.setItem("userId", data.user._id);
-                    localStorage.setItem("userName", data.user.name);
-                    localStorage.setItem("token", data.token);
-                    navigate('/');
-                }
-                else if(data.user2){
-                    localStorage.setItem('adminId',data.user2._id);
-                    localStorage.setItem('adminName',data.user2.name);
-                    localStorage.setItem("adminToken", data.token2);
-                    window.location.href = 'http://localhost:5174';
-                }
-                
-                toast.info("Logged In Successfully");
-                setError(null);
-                e.target.reset();
-            } else {
-                console.log(data.message, "Error");
-                toast.error(data.message);
-                setSuccess(null);
-                console.log(error, "ERROR FROM UD");
-            }
-        } catch (error) {
-            setError('An error occurred. Please try again later.');
-            setSuccess(null);
-            toast.error(error);
-        } finally {
-            setLoading(false); // Set loading state to false when request completes
-        }
-
-
-    }
-
-    const onSubmitHandler = async (e) => {
-        e.preventDefault();
-
-        // Collect form data
-        const userData = {
-            name: e.target.name.value,
-            email: e.target.email.value,
-            password: e.target.password.value,
-            address: e.target.address.value,
-            phone: e.target.phone.value,
-        };
-
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        const phoneRegex = /^[0-9]{10}$/;
-
-        if (!emailRegex.test(userData.email)) {
-        toast.error('Please enter a valid email address.');
-        return;
-        }
-
-        if (!phoneRegex.test(userData.phone)) {
-        toast.error('Please enter a valid phone number (10 digits).');
-        return;
-        }
-
-        try {
-            setLoading(true); // Set loading state to true while awaiting response
-            const response = await fetch('http://localhost:5000/api/users/register', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(userData),
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                setSuccess(data.message); // If registration is successful
-                setError(null); // Clear any previous error
-                e.target.reset(); // Reset the form fields after successful registration
-                toast.info("Registered Successfully");
-                setCurrentState('LOGIN')
-            } else {
-                setError(data.message); // If error occurs, display it
-                setSuccess(null); // Clear any previous success message
-            }
-        } catch (error) {
-            setError('An error occurred. Please try again later.');
-            setSuccess(null);
-        } finally {
-            setLoading(false); // Set loading state to false when request completes
-        }
+  const onSubmitLoginHandler = async (e) => {
+    e.preventDefault();
+    const userData = {
+      email: e.target.loginEmail.value,
+      password: e.target.loginPassword.value,
     };
 
-    return (
-        <div className='lg:py-[2%] lg:pt-[5%] md:py-[2%] md:pt-[7%] sm:py-[2%] sm:pt-[10%] py-[2%] pt-[13%]'>
-            {currentState === 'LOGIN' ? (
-                // Login Form
-                <form onSubmit={(e) => { e.preventDefault(); onSubmitLoginHandler(e); }} className='flex flex-col items-center w-[90%] sm:max-w-96 m-auto gap-4 text-gray-800 bg-white shadow-lg shadow-[#85D375] dark:shadow-none lg:px-16 lg:pb-14 lg:pt-10 lg:my-20 md:px-16 md:pb-14 md:pt-10 md:my-20 sm:px-16 sm:pb-14 sm:pt-10 sm:my-20 px-16 pb-14 pt-10 my-20 rounded-3xl'>
-                    <div className='inline-flex items-center gap-2 mb-2'>
-                        <p className='poppins-semibold text-3xl'>{currentState}</p>
-                    </div>
-                    <div className='w-full'>
-                        <p>Email</p>
-                        <input className='w-full px-3 py-2 border border-gray-500 rounded-lg' type="email" required name='loginEmail' />
-                    </div>
+    try {
+      setLoading(true);
+      const response = await fetch("http://localhost:5000/api/users/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(userData),
+      });
 
-                    <div className='w-full'>
-                        <p>Password</p>
-                        <input className='w-full px-3 py-2 border border-gray-500 rounded-lg' type="password" required name='loginPassword' />
-                    </div>
+      const data = await response.json();
+      console.log("Login Response:", data);
 
-                    <div className='w-full flex justify-between text-xs mt-[-8px]'>
-                        {currentState === 'LOGIN' ? <p className='cursor-pointer'>Forgot password?</p> : null}
-                        {currentState === 'LOGIN' ? (
-                            <p onClick={() => setCurrentState('Sign Up')} className='cursor-pointer text-[#30c593]'>
-                                Create account
-                            </p>
-                        ) : (
-                            <p onClick={() => setCurrentState('LOGIN')} className='cursor-pointer text-[#30c593]'>
-                                <span className='text-gray-500'>Already Have an Account?</span>
-                                <br />
-                                Login here
-                            </p>
-                        )}
-                    </div>
-                    <button type='submit' className='bg-black text-white font-light px-8 py-2 mt-4 self-start rounded-3xl'>
-                        {loading ? 'Logging in' : 'Log In'}
-                    </button>
-                </form>
-            ) : (
-                // Registration Form
-                <form onSubmit={onSubmitHandler} className='items-center lg:w-[60%] w-[80%] md:w-[50%] m-auto gap-4 text-gray-800 bg-white shadow-lg shadow-[#85D375] dark:shadow-none lg:px-16 lg:pb-14 lg:pt-10 lg:my-20 md:px-16 md:pb-14 md:pt-10 md:my-20 sm:px-16 sm:pb-14 sm:pt-10 sm:my-20 px-16 pb-14 pt-10 my-20 rounded-3xl'>
-                    <div className='inline-flex gap-2 mb-2'>
-                        <p className='poppins-semibold text-3xl'>{currentState}</p>
-                    </div>
+      if (response.ok) {
+        if (data.role === "user") {
+          // Standard Customer
+          localStorage.setItem("token", data.token);
+          localStorage.setItem("userId", data.user._id);
+          localStorage.setItem("userName", data.user.name);
+          window.dispatchEvent(new Event("loginStateChange"));
+          navigate("/");
+          toast.success("Welcome back!");
+        } else {
+          // Admin or Employee
+          const displayName =
+            data.user.adminname ||
+            data.user.name ||
+            data.user.empName ||
+            "Staff";
 
-                    {/* Error or Success Message */}
-                    {error && <div className="text-red-500">{error}</div>}
-                    {success && <div className="text-green-500">{success}</div>}
+          localStorage.setItem("adminToken", data.token);
+          localStorage.setItem("role", data.role);
+          localStorage.setItem("adminName", displayName);
+          // Redirect to Admin Panel Port
+          window.location.href = `http://localhost:5174/?token=${data.token}&role=${data.role}&name=${displayName}`;
+          toast.success("Welcome back!");
+        }
+      } else {
+        toast.error(data.message);
+      }
+    } catch (error) {
+      toast.error("Connection failed. Try again later.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-                    <div className='flex lg:flex-row flex-col justify-center py-3 gap-6 w-full'>
-                        <div className='flex-1 w-full '>
-                            <div className='w-full py-3'>
-                                <p>Name</p>
-                                <input className='w-full px-3 py-2 border border-gray-500 rounded-lg' type="text" name="name" required />
-                            </div>
+  const onSubmitHandler = async (e) => {
+    e.preventDefault();
+    const userData = {
+      name: e.target.name.value,
+      email: e.target.email.value,
+      password: e.target.password.value,
+      address: e.target.address.value,
+      phone: e.target.phone.value,
+    };
 
-                            <div className='w-full py-3'>
-                                <p>Password</p>
-                                <input className='w-full px-3 py-2 border border-gray-500 rounded-lg' type="password" name="password" required />
-                            </div>
+    try {
+      setLoading(true);
+      const response = await fetch("http://localhost:5000/api/users/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(userData),
+      });
 
-                            <div className='w-full py-3'>
-                                <p>Email</p>
-                                <input className='w-full px-3 py-2 border border-gray-500 rounded-lg' type="email" name="email" required />
-                            </div>
-                        </div>
+      const data = await response.json();
 
-                        <div className='flex-1'>
-                            <div className='w-full py-3'>
-                                <p>Address</p>
-                                <input className='w-full px-3 py-2 border border-gray-500 rounded-lg' type="text" name="address" required />
-                            </div>
+      if (response.ok) {
+        toast.success("Account created! Please login.");
+        setCurrentState("LOGIN");
+      } else {
+        toast.error(data.message);
+      }
+    } catch (error) {
+      toast.error("Registration failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-                            <div className='w-full py-3'>
-                                <p>Phone Number</p>
-                                <input className='w-full px-3 py-2 border border-gray-500 rounded-lg' type="text" name="phone" required />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className='w-full flex justify-between text-xs mt-[-8px]'>
-                        {currentState === 'LOGIN' ? <p className='cursor-pointer'>Forgot password?</p> : null}
-                        {currentState === 'LOGIN' ? (
-                            <p onClick={() => setCurrentState('Sign Up')} className='cursor-pointer text-[#30c593]'>
-                                Create account
-                            </p>
-                        ) : (
-                            <p onClick={() => setCurrentState('LOGIN')} className='cursor-pointer text-[#30c593]'>
-                                <span className='text-gray-500'>Already Have an Account?</span>
-                                <br />
-                                Login here
-                            </p>
-                        )}
-                    </div>
-                    <button type='submit' className='bg-black text-white font-light px-8 py-2 mt-4 self-start rounded-3xl' disabled={loading}>
-                        {loading ? 'Loading...' : 'Sign up'}
-                    </button>
-                </form>
-            )}
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#FDFBF7] px-4 py-20">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="w-full max-w-[1000px] flex flex-col md:flex-row bg-white rounded-none shadow-sm overflow-hidden border border-gray-100"
+      >
+        {/* Visual Branding Side */}
+        <div className="hidden md:flex md:w-1/2 bg-[#F2EDE4] p-12 flex-col justify-center text-[#003366]">
+          <h2 className="text-4xl font-serif italic mb-4">
+            The World of <br /> Little Ones
+          </h2>
+          <p className="text-sm tracking-widest uppercase font-semibold opacity-70">
+            Best Quality
+          </p>
+          <div className="mt-10 h-[1px] w-20 bg-[#003366] opacity-30"></div>
         </div>
-    );
+
+        {/* Form Side */}
+        <div className="w-full md:w-1/2 p-8 md:p-16">
+          <div className="text-center mb-10">
+            <h1
+              className="text-2xl font-bold tracking-[0.2em] uppercase mb-2"
+              style={{ color: maisonetteBlue }}
+            >
+              {currentState === "LOGIN" ? "Sign In" : "Join Us"}
+            </h1>
+            <div className="w-10 h-1 bg-[#003366] mx-auto"></div>
+          </div>
+
+          <AnimatePresence mode="wait">
+            {currentState === "LOGIN" ? (
+              <motion.form
+                key="login"
+                initial={{ opacity: 0, x: 10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -10 }}
+                onSubmit={onSubmitLoginHandler}
+                className="space-y-6"
+              >
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold tracking-widest text-gray-400 uppercase">
+                    Email Address
+                  </label>
+                  <input
+                    className="w-full px-4 py-3 border-b border-gray-200 focus:border-[#003366] outline-none transition-all text-sm"
+                    type="email"
+                    required
+                    name="loginEmail"
+                    placeholder="name@example.com"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold tracking-widest text-gray-400 uppercase">
+                    Password
+                  </label>
+                  <input
+                    className="w-full px-4 py-3 border-b border-gray-200 focus:border-[#003366] outline-none transition-all text-sm"
+                    type="password"
+                    required
+                    name="loginPassword"
+                    placeholder="••••••••"
+                  />
+                </div>
+                <div className="flex justify-between items-center text-[11px] text-gray-500 font-medium">
+                  <span className="cursor-pointer hover:text-black transition-colors">
+                    Forgot password?
+                  </span>
+                  <span
+                    onClick={() => setCurrentState("Sign Up")}
+                    className="cursor-pointer text-[#003366] font-bold hover:underline underline-offset-4"
+                  >
+                    CREATE ACCOUNT
+                  </span>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-4 bg-[#003366] text-white text-[11px] font-bold tracking-[0.2em] uppercase hover:bg-black transition-all duration-500 disabled:bg-gray-400"
+                >
+                  {loading ? "Processing..." : "Sign In"}
+                </button>
+              </motion.form>
+            ) : (
+              <motion.form
+                key="register"
+                initial={{ opacity: 0, x: 10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -10 }}
+                onSubmit={onSubmitHandler}
+                className="space-y-4"
+              >
+                <div className="grid grid-cols-1 gap-4">
+                  <input
+                    className="w-full px-4 py-3 border-b border-gray-200 focus:border-[#003366] outline-none text-sm"
+                    type="text"
+                    name="name"
+                    placeholder="FULL NAME"
+                    required
+                  />
+                  <input
+                    className="w-full px-4 py-3 border-b border-gray-200 focus:border-[#003366] outline-none text-sm"
+                    type="email"
+                    name="email"
+                    placeholder="EMAIL"
+                    required
+                  />
+                  <input
+                    className="w-full px-4 py-3 border-b border-gray-200 focus:border-[#003366] outline-none text-sm"
+                    type="password"
+                    name="password"
+                    placeholder="PASSWORD"
+                    required
+                  />
+                  <input
+                    className="w-full px-4 py-3 border-b border-gray-200 focus:border-[#003366] outline-none text-sm"
+                    type="text"
+                    name="address"
+                    placeholder="SHIPPING ADDRESS"
+                    required
+                  />
+                  <input
+                    className="w-full px-4 py-3 border-b border-gray-200 focus:border-[#003366] outline-none text-sm"
+                    type="text"
+                    name="phone"
+                    placeholder="PHONE NUMBER"
+                    required
+                  />
+                </div>
+                <div className="text-[11px] text-center mt-4">
+                  <span className="text-gray-400">
+                    Already have an account?{" "}
+                  </span>
+                  <span
+                    onClick={() => setCurrentState("LOGIN")}
+                    className="text-[#003366] font-bold cursor-pointer hover:underline"
+                  >
+                    LOG IN
+                  </span>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-4 bg-[#003366] text-white text-[11px] font-bold tracking-[0.2em] uppercase hover:bg-black transition-all duration-500 disabled:bg-gray-400"
+                >
+                  {loading ? "Creating..." : "Register"}
+                </button>
+              </motion.form>
+            )}
+          </AnimatePresence>
+        </div>
+      </motion.div>
+    </div>
+  );
 };
 
 export default Login;

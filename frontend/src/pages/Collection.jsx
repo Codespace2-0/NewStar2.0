@@ -3,23 +3,18 @@ import Title from "../components/Title";
 import ProductItem from "../components/ProductItem";
 import { ShopContext } from "../context/ShopContext";
 import { assets } from "../assets/assets";
-import FloatingProductShowcase from "../components/floatingComponent";
-import { FaTimes } from "react-icons/fa";
+import { motion, AnimatePresence } from "framer-motion";
 
 const Collection = () => {
   const { products, search, showSearch } = useContext(ShopContext);
-
   const [filterProducts, setFilterProducts] = useState([]);
   const [category, setCategory] = useState([]);
   const [subCategory, setSubCategory] = useState([]);
   const [showFilter, setShowFilter] = useState(false);
-  const [showFloatimage, setshowFloatimage] = useState(false);
   const [sortType, setSortType] = useState("relavent");
-  const [filteredCount, setFilteredCount] = useState(0);
+  const [priceRange, setPriceRange] = useState(1000); // Smart Price Slider
 
-  // Pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const productsPerPage = 12;
+  const brandBlue = "#003366";
 
   const toggleCategory = (e) => {
     if (category.includes(e.target.value)) {
@@ -42,203 +37,198 @@ const Collection = () => {
 
     if (showSearch && search) {
       productsCopy = productsCopy.filter((item) =>
-        item.name.toLowerCase().includes(search.toLowerCase())
+        item.name.toLowerCase().includes(search.toLowerCase()),
       );
     }
 
     if (category.length > 0) {
       productsCopy = productsCopy.filter((item) =>
-        category.includes(item.category)
+        category.includes(item.category),
       );
     }
 
     if (subCategory.length > 0) {
       productsCopy = productsCopy.filter((item) =>
-        subCategory.includes(item.subCategory)
+        subCategory.includes(item.subCategory),
       );
     }
 
-    setFilterProducts(productsCopy);
-    setFilteredCount(productsCopy.length);
-    setCurrentPage(1); // Reset to page 1 when filter changes
-  };
+    // Smart Filter: Price Range logic
+    productsCopy = productsCopy.filter((item) => item.price <= priceRange);
 
-  const sortProduct = () => {
-    let fpCopy = filterProducts.slice();
-
-    switch (sortType) {
-      case "low-high":
-        setFilterProducts(fpCopy.sort((a, b) => a.price - b.price));
-        break;
-      case "high-low":
-        setFilterProducts(fpCopy.sort((a, b) => b.price - a.price));
-        break;
-      default:
-        applyFilter();
-        break;
+    // Apply Sorting
+    if (sortType === "low-high") {
+      productsCopy.sort((a, b) => a.price - b.price);
+    } else if (sortType === "high-low") {
+      productsCopy.sort((a, b) => b.price - a.price);
     }
+
+    setFilterProducts(productsCopy);
   };
 
   useEffect(() => {
     applyFilter();
-  }, [category, subCategory, search, showSearch, products]);
-
-  useEffect(() => {
-    sortProduct();
-  }, [sortType]);
-
-  // Pagination logic
-  const indexOfLastProduct = currentPage * productsPerPage;
-  const indexOfFirstProduct = indexOfLastProduct - productsPerPage;
-  const currentProducts = filterProducts.slice(indexOfFirstProduct, indexOfLastProduct);
-  const totalPages = Math.ceil(filterProducts.length / productsPerPage);
+  }, [
+    category,
+    subCategory,
+    search,
+    showSearch,
+    products,
+    sortType,
+    priceRange,
+  ]);
 
   return (
-    <div className="flex flex-col gap-1 pt-10 border-t sm:flex-row sm:gap-10 mx-10 my-20">
-      <div>
-        {showFloatimage && (
-          <>
-            <div className="fixed inset-0 bg-black bg-opacity-50 z-40"></div>
-            <button
-              className="fixed top-[22%] left-[71%] z-50 transform -translate-x-1/3 -translate-y-1/2"
-              onClick={() => setshowFloatimage(false)}
-            >
-              <FaTimes size={24} color="red" />
-            </button>
-            <div className="z-50 relative">
-              <FloatingProductShowcase />
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Filter Section */}
-      <div className="min-w-60 max-w-80 border-r-2 pr-12 h-auto">
-        <p
+    <div className="flex flex-col sm:flex-row gap-1 sm:gap-14 pt-24 px-4 sm:px-[5vw] md:px-[7vw] lg:px-[5vw] mb-20">
+      {/* --- Filter Sidebar --- */}
+      <div className="min-w-60">
+        <div
           onClick={() => setShowFilter(!showFilter)}
-          className="flex items-center gap-2 my-2 text-xl cursor-pointer dark:text-gray-200"
+          className="flex items-center gap-2 mb-6 cursor-pointer group"
         >
-          FILTERS
+          <p
+            className="text-xs font-bold tracking-[0.3em] uppercase"
+            style={{ color: brandBlue }}
+          >
+            Filters
+          </p>
           <img
-            className={`h-3 sm:hidden ${showFilter ? " rotate-90" : ""}`}
+            className={`h-2 transition-transform sm:hidden ${
+              showFilter ? "rotate-90" : ""
+            }`}
             src={assets.dropdown_icon}
             alt=""
           />
-        </p>
-
-        {/* Category Filter */}
-        <div
-          className={`bg-white rounded-xl shadow-lg pl-5 py-3 mt-6 ${
-            showFilter ? "" : "hidden"
-          } sm:block`}
-        >
-          <p className="mb-3 text-sm font-medium">CATEGORIES</p>
-          <div className="flex flex-col gap-2 text-sm text-gray-800">
-            {["Boy", "Girl"].map((item) => (
-              <label key={item} className="flex items-center gap-3 cursor-pointer hover:text-black transition">
-                <input
-                  type="checkbox"
-                  value={item}
-                  onChange={toggleCategory}
-                  className="w-4 h-4 accent-black"
-                />
-                {item}
-              </label>
-            ))}
-          </div>
         </div>
 
-        {/* SubCategory Filter */}
         <div
-          className={`bg-white rounded-xl shadow-lg pl-5 py-3 my-5 ${
-            showFilter ? "" : "hidden"
-          } sm:block`}
+          className={`${
+            showFilter ? "block" : "hidden"
+          } sm:block space-y-10 sticky top-32`}
         >
-          <p className="mb-3 text-sm font-medium">TYPE</p>
-          <div className="flex flex-col gap-3 text-sm text-gray-800">
-            {["Topwear", "Bottomwear", "Winterwear"].map((item) => (
-              <label key={item} className="flex items-center gap-3 cursor-pointer hover:text-black transition">
-                <input
-                  type="checkbox"
-                  value={item}
-                  onChange={toggleSubCategory}
-                  className="w-4 h-4 accent-black"
-                />
-                {item}
-              </label>
-            ))}
+          {/* Category Section */}
+          <div className="border-l-2 pl-6" style={{ borderColor: brandBlue }}>
+            <p className="mb-4 text-[11px] font-black tracking-widest uppercase text-gray-400">
+              Categories
+            </p>
+            <div className="flex flex-col gap-3 text-xs font-medium text-gray-600">
+              {["Boy", "Girl"].map((cat) => (
+                <label
+                  key={cat}
+                  className="flex items-center gap-3 cursor-pointer hover:text-black transition-colors"
+                >
+                  <input
+                    className="accent-[#003366] w-3 h-3"
+                    type="checkbox"
+                    value={cat === "Boy" ? "Boy" : "Girl"}
+                    onChange={toggleCategory}
+                  />
+                  {cat}
+                </label>
+              ))}
+            </div>
           </div>
-        </div>
 
-        {/* Floating Showcase Button */}
-        <div
-          className={`bg-white rounded-xl shadow-lg px-5 py-3 my-5 ${
-            showFilter ? "" : "hidden"
-          } sm:block w-full`}
-        >
-          <p className="mb-3 text-sm font-medium text-left">Smart Suites</p>
-          <div className="flex flex-col gap-3 text-sm text-gray-800 text-left break-words w-full">
-            <p className="break-words">Click Below to Find a smart Suit for Yourself.</p>
-            <button
-              className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 w-max"
-              onClick={() => setshowFloatimage(true)}
+          {/* Sub Category Section */}
+          <div className="border-l-2 pl-6 border-gray-100">
+            <p className="mb-4 text-[11px] font-black tracking-widest uppercase text-gray-400">
+              Type
+            </p>
+            <div className="flex flex-col gap-3 text-xs font-medium text-gray-600">
+              {["Topwear", "Bottomwear", "Winterwear"].map((sub) => (
+                <label
+                  key={sub}
+                  className="flex items-center gap-3 cursor-pointer hover:text-black transition-colors"
+                >
+                  <input
+                    className="accent-[#003366] w-3 h-3"
+                    type="checkbox"
+                    value={sub}
+                    onChange={toggleSubCategory}
+                  />
+                  {sub}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Price Slider */}
+          <div className="border-l-2 pl-6 border-gray-100">
+            <p className="mb-4 text-[11px] font-black tracking-widest uppercase text-gray-400">
+              Price Range
+            </p>
+            <input
+              type="range"
+              min="0"
+              max="5000"
+              value={priceRange}
+              onChange={(e) => setPriceRange(Number(e.target.value))}
+              className="w-full accent-[#003366] h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+            />
+            <p
+              className="mt-2 text-[10px] font-bold"
+              style={{ color: brandBlue }}
             >
-              Click me
-            </button>
+              Under Rs.{priceRange}
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Product Listing Section */}
+      {/* --- Product Grid Content --- */}
       <div className="flex-1">
-        <div className="flex justify-between mb-4 text-base sm:text-2xl items-center">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-10">
           <Title text1={"ALL"} text2={"COLLECTIONS"} />
 
-          <p className="text-sm text-gray-500 dark:text-gray-300">
-            Showing {indexOfFirstProduct + 1}–{Math.min(indexOfLastProduct, filteredCount)} of {filteredCount} Products
-          </p>
-
-          <div className="flex flex-row gap-3 items-center">
-            <p className="text-sm text-gray-500 dark:text-gray-300">Sort By:</p>
+          <div className="relative inline-block w-full md:w-auto">
             <select
               onChange={(e) => setSortType(e.target.value)}
-              className="text-sm bg-transparent dark:text-gray-200 dark:bg-[#0e0e18]"
+              className="appearance-none bg-[#FDFBF7] border border-gray-200 px-6 py-2.5 text-[10px] font-bold tracking-widest uppercase w-full outline-none focus:border-[#003366] cursor-pointer"
+              style={{ color: brandBlue }}
             >
-              <option value="relavent">All</option>
-              <option value="low-high">Low to High</option>
-              <option value="high-low">High to Low</option>
+              <option value="relavent">Sort by: Relevant</option>
+              <option value="low-high">Sort by: Price (Low - High)</option>
+              <option value="high-low">Sort by: Price (High - Low)</option>
             </select>
+            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-400">
+              <img className="h-2" src={assets.dropdown_icon} alt="" />
+            </div>
           </div>
         </div>
 
-        {/* Product Grid */}
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 gap-y-6">
-          {currentProducts.map((item, index) => (
-            <ProductItem
-              key={index}
-              id={item._id}
-              image={item.image}
-              name={item.name}
-              price={item.price}
-              rating={4}
-            />
-          ))}
-        </div>
+        {/* Product Grid with AnimatePresence for smooth filtering */}
+        <motion.div
+          layout
+          className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 gap-y-10"
+        >
+          <AnimatePresence>
+            {filterProducts.map((item) => (
+              <motion.div
+                layout
+                key={item._id}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={{ duration: 0.3 }}
+              >
+                <ProductItem
+                  id={item._id}
+                  image={item.image}
+                  name={item.name}
+                  price={item.price}
+                />
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </motion.div>
 
-        {/* Pagination Controls */}
-        <div className="flex justify-center mt-10 gap-2">
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-            <button
-              key={pageNum}
-              onClick={() => setCurrentPage(pageNum)}
-              className={`px-4 py-2 rounded ${
-                currentPage === pageNum ? "bg-black dark:bg-white text-white dark:text-black" : "bg-gray-200 dark:bg-gray-800 dark:text-white"
-              }`}
-            >
-              {pageNum}
-            </button>
-          ))}
-        </div>
+        {filterProducts.length === 0 && (
+          <div className="py-40 text-center">
+            <p className="text-gray-400 italic font-serif">
+              We couldn't find any stars matching your selection.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -31,7 +31,7 @@ const OrderSuccess = () => {
         </svg>
       </div>
       
-      <h1 className="text-3xl font-bold text-gray-800 mb-4">Payment Successful and Mail has been sent to your Email!</h1>
+      <h1 className="text-3xl font-bold text-gray-800 mb-4">Payment Successful!</h1>
       <p className="text-gray-600 text-center max-w-md mb-8">
         Thank you for your purchase. Your order has been successfully placed and will be processed shortly.
       </p>

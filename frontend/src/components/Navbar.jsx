@@ -1,151 +1,196 @@
-import { useContext, useEffect, useState } from 'react'
-import { assets } from '../assets/assets'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { ShopContext } from '../context/ShopContext'
-import { toast } from 'react-toastify';
-import { FaShoppingCart } from 'react-icons/fa';
-import { FaUser } from 'react-icons/fa'; 
-import DarkModeToggle from './DarkModeToggle';
+import { useContext, useEffect, useState } from "react";
+import { assets } from "../assets/assets";
+import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
+import { ShopContext } from "../context/ShopContext";
+import { motion, AnimatePresence } from "framer-motion";
 
 const Navbar = () => {
-    const [length, setLength] = useState(0);
-    const [visible, setVisible] = useState(false);
-    const navigate = useNavigate();
-    const { setShowSearch } = useContext(ShopContext);
-    
+  const [visible, setVisible] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
-    const adminId = localStorage.getItem('adminId');
-    const userId = localStorage.getItem("userId");
+  // Create a local state for the token so the Navbar re-renders when it changes
+  const [token, setToken] = useState(localStorage.getItem("token"));
 
-    useEffect(() => {
-        fetchCart();
-    }, );
+  const navigate = useNavigate();
+  const location = useLocation(); // Used to watch for URL changes
+  const { setShowSearch, getCartCount } = useContext(ShopContext);
 
-    const fetchCart = async () => {
-        try {
-            const response = await fetch("http://localhost:5000/api/cart/getCart", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ userId }),
-            });
+  const maisonetteBlue = "#003366";
 
-            const data = await response.json();
+  // Update the local token state whenever the user navigates
+  // This ensures that after login/logout, the Navbar updates immediately
+  useEffect(() => {
+    setToken(localStorage.getItem("token"));
+  }, [location]);
 
-            if (data.success && data.cart && Array.isArray(data.cart.products)) {
-                setLength(data.cart.products.length);
-            } else {
-                console.error("Failed to fetch cart:", data.message);
-            }
-        } catch (err) {
-            console.error("Cart fetch error:", err);
-        }
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 50);
     };
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
-    
+  const logout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("userId");
+    localStorage.removeItem("userName");
+    setToken(null); // Clear local state
+    navigate("/");
+  };
 
+  return (
+    <div className="fixed top-0 left-0 w-full z-50">
+      {/* --- ROW 1: UTILITY (Cream) --- */}
+      <div className="bg-[#F2EDE4] flex items-center justify-between px-4 sm:px-[5vw] py-3 border-b border-gray-200">
+        <Link to="/">
+          <img className="w-28 md:w-32 h-auto" src={assets.logo} alt="Logo" />
+        </Link>
 
-    const handleLogout = () => {
-        
-
-        if (adminId) {
-            localStorage.removeItem('adminId');
-            navigate('/');
-        } else if (userId) {
-            localStorage.removeItem('userId');
-            localStorage.removeItem("userName");
-            localStorage.removeItem("token");
-            toast.info("Logged Out Successfully");
-            navigate('/login');
-        } else {
-            console.log('No token found');
-        }
-    };
-
-    return (
-        <div className='fixed top-0 left-0 w-full flex items-center justify-between font-medium px-4 sm:px-[5vw] md:px-[7vw] lg:px-[5vw] bg-[#F3F9FA] dark:bg-[#0e0e18]  bg-opacity-93 z-20 border-b-2 border-b-gray-200'>
-
-            <Link to='/'><img className='w-36 h-25' src={assets.logo} alt="Logo" /></Link>
-
-            <ul className='hidden lg:flex gap-5 text-sm text-gray-700 dark:text-gray-200 py-5'>
-                <NavLink 
-                    to="/" 
-                    className={({ isActive }) =>`flex flex-col items-center gap-1 ${isActive ? 'border-b-2 pb-1  border-gray-700 dark:border-gray-200' : 'group-hover:text-extrabold'}`}
-                ><p>HOME</p></NavLink>
-                <NavLink 
-                    to='/collection' 
-                    className={({ isActive }) =>`flex flex-col items-center gap-1  ${isActive ? 'border-b-2 pb-1 border-gray-700 dark:border-gray-200' : ''}`}
-                ><p>COLLECTION</p></NavLink>
-                <NavLink 
-                    to='/about' 
-                    className={({ isActive }) =>`flex flex-col items-center gap-1  ${isActive ? 'border-b-2 pb-1 border-gray-700 dark:border-gray-200' : ''}`}                ><p>ABOUT</p></NavLink>
-                <NavLink 
-                    to='/contact' 
-                    className={({ isActive }) =>`flex flex-col items-center gap-1  ${isActive ? 'border-b-2 pb-1 border-gray-700 dark:border-gray-200' : ''}`}
-                ><p>CONTACT</p></NavLink>
-            </ul>
-
-            <div className='flex items-center gap-6'>
-                
-                <div className="relative hidden sm:block">
-                    <input
-                        type="text"
-                        placeholder="Search..."
-                        className="w-60 sm:w-64 px-4 py-2 rounded-full  focus:outline-none focus:ring-2 focus:ring-gray-400"
-                    />
-                    <img className="absolute right-3 top-2.5 w-4 cursor-pointer" src={assets.search_icon} alt="Search" />
-                </div>
-                <DarkModeToggle/>
-
-                <img
-                    onClick={() => { setShowSearch(true); navigate('/collection') }}
-                    className='w-5 cursor-pointer block sm:hidden'
-                    src={assets.search_icon}
-                    alt="Search"
-                />
-
-                <Link to='/cart' className='relative'>
-                    <FaShoppingCart className="w-5 h-5 text-gray-700 dark:text-gray-200" />
-
-                    <p className='absolute right-[-5px] bottom-[-5px] w-4 text-center leading-4 bg-gray-700 dark:bg-gray-200 text-white dark:text-black aspect-square rounded-full text-[8px]'>
-                        {length}
-                    </p>
-                </Link>
-
-                <div className='group relative'>
-                <FaUser
-                    onClick={() => navigate('/login')}
-                    className="w-5 h-5 cursor-pointer text-gray-700 dark:text-gray-200"
-                />
-                    <div className='group-hover:block hidden absolute dropdown-menu right-0 pt-4'>
-                        <div className='flex flex-col gap-2 w-36 py-3 px-5 bg-slate-100 text-gray-500 rounded'>
-                            <p onClick={() => navigate('/userprofile')} className='cursor-pointer hover:text-black'>My Profile</p>
-                            <p onClick={() => navigate('/orders')} className='cursor-pointer hover:text-black'>Orders</p>
-                            {localStorage.getItem('userId')?(<p onClick={handleLogout} className='cursor-pointer hover:text-black'>Logout</p>):
-                                          (<p onClick={() => navigate('/login')} className='cursor-pointer hover:text-black'>Log In</p>)
-                            }
-                        </div>
-                    </div>
-                </div>
-
-                <img onClick={() => setVisible(true)} className='w-5 cursor-pointer lg:hidden' src={assets.menu_icon} alt="Menu" />
-            </div>
-
-            <div className={`absolute top-0 right-0 bottom-0 overflow-hidden bg-white transition-all ${visible ? 'w-full' : 'w-0'}`}>
-                <div className='flex flex-col text-gray-600'>
-                    <div onClick={() => setVisible(false)} className='flex items-center gap-4 p-3'>
-                        <img className='h-4 rotate-180' src={assets.dropdown_icon} alt="Back" />
-                        <p>Back</p>
-                    </div>
-                    <NavLink onClick={() => setVisible(false)} to="/" className='py-2 pl-6 border'>HOME</NavLink>
-                    <NavLink onClick={() => setVisible(false)} to='/collection' className='py-2 pl-6 border'>COLLECTION</NavLink>
-                    <NavLink onClick={() => setVisible(false)} to='/about' className='py-2 pl-6 border'>ABOUT</NavLink>
-                    <NavLink onClick={() => setVisible(false)} to='/contact' className='py-2 pl-6 border'>CONTACT</NavLink>
-                </div>
-            </div>
+        {/* Search Bar */}
+        <div className="hidden md:flex items-center flex-1 max-w-5xl mx-16 relative">
+          <input
+            type="text"
+            placeholder="Search for adorable outfits..."
+            className="w-full bg-white border border-gray-300 px-6 py-3 rounded-full text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 transition-all shadow-sm"
+            onClick={() => {
+              setShowSearch(true);
+              navigate("/collection");
+            }}
+          />
+          <img
+            className="absolute right-5 w-4 opacity-40 cursor-pointer"
+            src={assets.search_icon}
+            alt="Search"
+          />
         </div>
-    );
+
+        <div className="flex items-center gap-10">
+          {/* PROFILE ICON LOGIC */}
+          <div className="group relative cursor-pointer">
+            <img
+              onClick={() => !token && navigate("/login")}
+              className="w-4 opacity-80 hover:opacity-100 transition-all"
+              src={assets.profile_icon}
+              alt="Profile"
+            />
+
+            {/* Only show dropdown if token exists in local state */}
+            {token && (
+              <div className="invisible group-hover:visible absolute top-full right-0 pt-4 opacity-0 group-hover:opacity-100 transition-all z-50">
+                <div className="flex flex-col w-44 py-3 bg-white shadow-2xl border border-gray-100 text-[11px] font-bold tracking-widest">
+                  <p
+                    onClick={() => navigate("/userprofile")}
+                    className="px-5 py-2 hover:bg-gray-50 cursor-pointer"
+                    style={{ color: maisonetteBlue }}
+                  >
+                    ACCOUNT
+                  </p>
+                  <p
+                    onClick={() => navigate("/orders")}
+                    className="px-5 py-2 hover:bg-gray-50 cursor-pointer"
+                    style={{ color: maisonetteBlue }}
+                  >
+                    ORDERS
+                  </p>
+                  <p
+                    onClick={logout}
+                    className="px-5 py-2 text-red-600 border-t mt-1 cursor-pointer hover:bg-red-50"
+                  >
+                    LOGOUT
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <Link to="/cart" className="relative hover:opacity-70 transition-all">
+            <img className="w-4 opacity-80" src={assets.cart_icon} alt="Cart" />
+            <AnimatePresence>
+              {getCartCount() > 0 && (
+                <motion.p
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="absolute -top-2 -right-2 w-4 h-4 flex items-center justify-center bg-[#003366] text-white rounded-full text-[8px] font-bold"
+                >
+                  {getCartCount()}
+                </motion.p>
+              )}
+            </AnimatePresence>
+          </Link>
+
+          <img
+            onClick={() => setVisible(true)}
+            className="w-6 cursor-pointer lg:hidden"
+            src={assets.menu_icon}
+            alt="Menu"
+          />
+        </div>
+      </div>
+
+      {/* --- ROW 2: NAV --- */}
+      <div
+        className={`hidden lg:flex items-center justify-center transition-all duration-500 bg-white ${
+          scrolled ? "py-4 shadow-md" : "py-4"
+        }`}
+      >
+        <ul
+          className="flex gap-24 text-[12px] font-semibold tracking-[0.4em]"
+          style={{ color: maisonetteBlue }}
+        >
+          {["HOME", "COLLECTION", "ABOUT", "CONTACT"].map((item) => (
+            <NavLink
+              key={item}
+              to={item === "HOME" ? "/" : `/${item.toLowerCase()}`}
+              className="relative group flex flex-col items-center"
+            >
+              <p className="hover:opacity-50 transition-all duration-300 cursor-pointer">
+                {item}
+              </p>
+              <span
+                className="absolute -bottom-1 w-0 h-[1px] transition-all duration-500 group-hover:w-full"
+                style={{ backgroundColor: maisonetteBlue }}
+              />
+            </NavLink>
+          ))}
+        </ul>
+      </div>
+
+      {/* Mobile Sidebar */}
+      <div
+        className={`fixed top-0 right-0 bottom-0 bg-white z-[60] transition-all duration-700 ${
+          visible ? "w-full" : "w-0 overflow-hidden"
+        }`}
+      >
+        <div className="flex flex-col h-full">
+          <div className="flex justify-between items-center p-8 border-b bg-[#F2EDE4]">
+            <img className="w-24" src={assets.logo} alt="Logo" />
+            <p
+              onClick={() => setVisible(false)}
+              className="text-[11px] font-bold cursor-pointer tracking-widest"
+              style={{ color: maisonetteBlue }}
+            >
+              CLOSE [X]
+            </p>
+          </div>
+          <div
+            className="flex flex-col items-center justify-center flex-1 gap-10 text-xl font-medium tracking-[0.3em]"
+            style={{ color: maisonetteBlue }}
+          >
+            {["HOME", "COLLECTION", "ABOUT", "CONTACT"].map((item) => (
+              <NavLink
+                key={item}
+                onClick={() => setVisible(false)}
+                to={item === "HOME" ? "/" : `/${item.toLowerCase()}`}
+              >
+                {item}
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default Navbar;

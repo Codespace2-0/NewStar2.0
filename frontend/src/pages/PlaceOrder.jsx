@@ -1,443 +1,468 @@
-import React, { useContext, useState, useEffect } from 'react';
-import { ShopContext } from '../context/ShopContext';
-import { assets } from '../assets/assets';
+import React, { useContext, useState, useEffect } from "react";
+import { ShopContext } from "../context/ShopContext";
+import { assets } from "../assets/assets";
+import Title from "../components/Title";
+import { motion, AnimatePresence } from "framer-motion";
+
+const initialFormData = {
+  fullName: "",
+  email: "",
+  address: "",
+  city: "",
+  state: "",
+  postalCode: "",
+  country: "",
+  phone: "",
+};
+
+const fieldLabels = {
+  fullName: "full name",
+  email: "email address",
+  phone: "phone number",
+  address: "address",
+  city: "city",
+  state: "state",
+  postalCode: "postal code",
+  country: "country",
+};
+
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const phoneRegex = /^[0-9+\-\s()]{7,20}$/;
+const locationRegex = /^[A-Za-z\s.'-]{2,}$/;
+const postalCodeRegex = /^[A-Za-z0-9\s-]{3,12}$/;
+
+const validateField = (name, value) => {
+  const trimmedValue = value.trim();
+
+  if (!trimmedValue) {
+    return `Please enter your ${fieldLabels[name]}.`;
+  }
+
+  switch (name) {
+    case "fullName":
+      if (trimmedValue.length < 3) {
+        return "Full name must be at least 3 characters.";
+      }
+      if (!/^[A-Za-z\s.'-]+$/.test(trimmedValue)) {
+        return "Full name can only contain letters and common punctuation.";
+      }
+      break;
+    case "email":
+      if (!emailRegex.test(trimmedValue)) {
+        return "Please enter a valid email address.";
+      }
+      break;
+    case "phone":
+      if (!phoneRegex.test(trimmedValue)) {
+        return "Please enter a valid phone number.";
+      }
+      break;
+    case "address":
+      if (trimmedValue.length < 5) {
+        return "Address must be at least 5 characters.";
+      }
+      break;
+    case "city":
+    case "state":
+    case "country":
+      if (!locationRegex.test(trimmedValue)) {
+        return `Please enter a valid ${fieldLabels[name]}.`;
+      }
+      break;
+    case "postalCode":
+      if (!postalCodeRegex.test(trimmedValue)) {
+        return "Please enter a valid postal code.";
+      }
+      break;
+    default:
+      break;
+  }
+
+  return "";
+};
+
+const validateForm = (values) => {
+  const nextErrors = {};
+
+  Object.keys(values).forEach((field) => {
+    const message = validateField(field, values[field]);
+    if (message) {
+      nextErrors[field] = message;
+    }
+  });
+
+  return nextErrors;
+};
 
 const PlaceOrder = () => {
   const { currency, navigate } = useContext(ShopContext);
-  const [method, setMethod] = useState('cod');
+  const [method, setMethod] = useState("cod");
   const [cartData, setCartData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [subtotal, setSubtotal] = useState(0);
-  const [formData, setFormData] = useState({
-    fullName: '',
-    email: '',  // Add email field
-    address: '',
-    city: '',
-    state: '',  // Add state field
-    postalCode: '',
-    country: '',
-    phone: ''
-  });
-  const discount = 0; // Same discount as in ShoppingCart
+  const [formData, setFormData] = useState(initialFormData);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [touchedFields, setTouchedFields] = useState({});
+
+  const discount = 0;
   const userId = localStorage.getItem("userId");
+  const brandBlue = "#003366";
 
-
-  // Fetch cart data
   const fetchCart = async () => {
     try {
       setLoading(true);
-
       const response = await fetch("http://localhost:5000/api/cart/getCart", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
       });
-
       const data = await response.json();
 
       if (data.success) {
-        // Fetch all products to get full details
-        const productsResponse = await fetch("http://localhost:5000/api/product/list");
+        const productsResponse = await fetch(
+          "http://localhost:5000/api/product/list",
+        );
         const productsData = await productsResponse.json();
 
         if (productsData.success) {
-          // Calculate subtotal and prepare cart data
           let tempSubtotal = 0;
-
           if (data.cart && Array.isArray(data.cart.products)) {
-            const tempCartData = data.cart.products.map(item => {
-              if (!item.product) {
+            const tempCartData = data.cart.products
+              .map((item) => {
+                const productId =
+                  typeof item.product === "object"
+                    ? item.product._id
+                    : item.product;
+                const productInfo = productsData.products.find(
+                  (p) => p._id === productId,
+                );
+                if (productInfo) {
+                  tempSubtotal += productInfo.price * item.quantity;
+                  return {
+                    ...item,
+                    _id: productId,
+                    name: productInfo.name,
+                    price: productInfo.price,
+                    image: productInfo.image,
+                  };
+                }
                 return null;
-              }
-
-              const productId = typeof item.product === 'object' ? item.product._id : item.product;
-              const productInfo = productsData.products.find(p => p._id === productId);
-
-              if (productInfo) {
-                tempSubtotal += productInfo.price * item.quantity;
-
-                return {
-                  _id: productId,
-                  size: item.size || "Default",
-                  quantity: item.quantity,
-                  name: productInfo.name,
-                  price: productInfo.price,
-                  image: productInfo.image
-                };
-              }
-              return null;
-            }).filter(Boolean);
-
+              })
+              .filter(Boolean);
             setCartData(tempCartData);
             setSubtotal(tempSubtotal);
-          } else {
-            setCartData([]);
           }
         }
-      } else {
-        setError("Failed to load cart: " + data.message);
       }
     } catch (err) {
-      console.error("Cart fetch error:", err);
-      setError("Failed to load cart. Please try again.");
+      setError("Failed to initialize checkout.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (userId) {
-      fetchCart();
-    } else {
-      setLoading(false);
-    }
+    userId ? fetchCart() : setLoading(false);
   }, [userId]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
+    setFormData((prev) => ({ ...prev, [name]: value }));
+
+    if (touchedFields[name]) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        [name]: validateField(name, value),
+      }));
+    }
+  };
+
+  const handleInputBlur = (e) => {
+    const { name, value } = e.target;
+    setTouchedFields((prev) => ({ ...prev, [name]: true }));
+    setFieldErrors((prev) => ({
       ...prev,
-      [name]: value
+      [name]: validateField(name, value),
     }));
   };
 
   const placeOrder = async () => {
-    // Validate form data
-    for (const field in formData) {
-      if (!formData[field]) {
-        alert(`Please fill in your ${field.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
-        return;
-      }
+    if (!userId) {
+      setError("Please log in before placing your order.");
+      return;
     }
 
+    if (!cartData.length) {
+      setError("Your cart is empty. Add items before placing an order.");
+      return;
+    }
+
+    const trimmedFormData = Object.fromEntries(
+      Object.entries(formData).map(([key, value]) => [key, value.trim()]),
+    );
+    const validationErrors = validateForm(trimmedFormData);
+
+    setFieldErrors(validationErrors);
+    setTouchedFields(
+      Object.keys(trimmedFormData).reduce(
+        (acc, field) => ({ ...acc, [field]: true }),
+        {},
+      ),
+    );
+
+    if (Object.keys(validationErrors).length) {
+      setError("Please correct the highlighted checkout fields.");
+      return;
+    }
+
+    setError(null);
+
     try {
-      // Create order payload with the correct structure
       const orderPayload = {
         userId,
-        items: cartData.map(item => ({
+        items: cartData.map((item) => ({
           productId: item._id,
           quantity: item.quantity,
           size: item.size,
-          price: item.price  // Add price to each item
+          price: item.price,
         })),
         shippingAddress: {
-          name: formData.fullName,           // Changed from fullName to name
-          email: formData.email || "user@example.com", // Add this field or collect it
-          address: formData.address,
-          city: formData.city,
-          state: formData.state || formData.city, // Add state or default to city
-          postalCode: formData.postalCode,
-          country: formData.country,
-          phone: formData.phone
+          ...trimmedFormData,
+          name: trimmedFormData.fullName,
         },
         paymentMethod: method,
         paymentInfo: {
-          id: `${method}_${Date.now()}`,      // Generate a temporary ID
-          status: "pending",                  // Default status
+          id: `${method}_${Date.now()}`,
+          status: "pending",
           amount: subtotal - discount,
-          currency: currency === '$' ? 'usd' : 'eur' // Set based on currency
+          currency: currency === "$" ? "usd" : "lkr",
         },
-        totalAmount: subtotal - discount
+        totalAmount: subtotal - discount,
       };
 
-      // Send order to backend
       const response = await fetch("http://localhost:5000/api/orders/create", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(orderPayload),
       });
-
       const data = await response.json();
 
       if (data.success) {
-        // Clear cart after successful order
         await fetch("http://localhost:5000/api/cart/clearCart", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ userId }),
         });
-
-        // Redirect to order confirmation
-        navigate('/order-success', { state: { orderId: data.orderId, amount: total } });
+        navigate("/order-success", {
+          state: { orderId: data.orderId, amount: subtotal - discount },
+        });
       } else {
-        setError("Failed to place order: " + data.message);
+        setError(data.message || "Order placement failed.");
       }
     } catch (err) {
-      console.error("Order placement error:", err);
-      setError("Failed to place order. Please try again.");
+      setError("Order placement failed.");
     }
   };
 
-  const total = subtotal - discount;
-
-  if (!userId) {
+  if (loading)
     return (
-      <div className="text-center py-20">
-        <p className="text-xl mb-4">Please log in to place an order</p>
-        <button
-          onClick={() => navigate('/login')}
-          className="bg-black text-white px-8 py-3 rounded-lg"
-        >
-          Go to Login
-        </button>
+      <div className="text-center py-40 animate-pulse text-[#003366] font-bold tracking-widest">
+        PREPARING YOUR ORDER...
       </div>
     );
-  }
-
-  if (loading) {
-    return <div className="text-center py-20">Loading checkout...</div>;
-  }
-
-  if (error) {
-    return (
-      <div className="text-center py-20">
-        <p className="text-red-500 mb-4">{error}</p>
-        <button
-          onClick={fetchCart}
-          className="bg-black text-white px-8 py-3 rounded-lg"
-        >
-          Try Again
-        </button>
-      </div>
-    );
-  }
-
-  if (cartData.length === 0) {
-    return (
-      <div className="text-center py-20">
-        <p className="text-xl mb-4">Your cart is empty. Please add items before checking out.</p>
-        <button
-          onClick={() => navigate('/shop')}
-          className="bg-black text-white px-8 py-3 rounded-lg"
-        >
-          Continue Shopping
-        </button>
-      </div>
-    );
-  }
 
   return (
-    <div className="py-10 px-4 sm:px-8 lg:px-20 xl:px-40">
-      <h2 className="text-4xl font-bold mb-10 text-center">Checkout</h2>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-        {/* Shipping Information */}
-        <div className="lg:col-span-2">
-          <div className="bg-white p-6 rounded-xl shadow-sm mb-8">
-            <h3 className="text-2xl font-semibold mb-6">Shipping Information</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-gray-700 mb-2" htmlFor="fullName">Full Name</label>
-                <input
-                  type="text"
-                  id="fullName"
-                  name="fullName"
-                  value={formData.fullName}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-gray-700 mb-2" htmlFor="phone">Phone Number</label>
-                <input
-                  type="text"
-                  id="phone"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-                  required
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-gray-700 mb-2" htmlFor="address">Address</label>
-                <input
-                  type="text"
-                  id="address"
-                  name="address"
-                  value={formData.address}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-gray-700 mb-2" htmlFor="city">City</label>
-                <input
-                  type="text"
-                  id="city"
-                  name="city"
-                  value={formData.city}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-gray-700 mb-2" htmlFor="postalCode">Postal Code</label>
-                <input
-                  type="text"
-                  id="postalCode"
-                  name="postalCode"
-                  value={formData.postalCode}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-                  required
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-gray-700 mb-2" htmlFor="country">Country</label>
-                <input
-                  type="text"
-                  id="country"
-                  name="country"
-                  value={formData.country}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-                  required
-                />
-                {/* Add this with the other form fields */}
-                <div>
-                  <label className="block text-gray-700 mb-2" htmlFor="email">Email</label>
-                  <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-gray-700 mb-2" htmlFor="state">State/Province</label>
-                  <input
-                    type="text"
-                    id="state"
-                    name="state"
-                    value={formData.state}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
-                    required
-                  />
-                </div>
-              </div>
+    <div className="pt-32 px-4 sm:px-[5vw] md:px-[7vw] lg:px-[5vw] mb-20">
+      <div className="text-center mb-16">
+        <Title text1={"SECURE"} text2={"CHECKOUT"} />
+      </div>
+
+      <div className="flex flex-col lg:flex-row gap-16">
+        {/* --- Left Side: Forms --- */}
+        <div className="flex-1 space-y-12">
+          {/* 1. Shipping Section */}
+          <section>
+            <div className="flex items-center gap-4 mb-8">
+              <span className="w-8 h-[1px] bg-gray-500"></span>
+              <h3 className="text-[11px] font-bold tracking-[0.3em] uppercase text-gray-500">
+                01. Delivery Details
+              </h3>
             </div>
-          </div>
-
-          {/* Payment Method */}
-          <div className="bg-white p-6 rounded-xl shadow-sm">
-            <h3 className="text-2xl font-semibold mb-6">Payment Method</h3>
-            <div className="space-y-4">
-              <div
-                className={`border p-4 rounded-lg cursor-pointer flex items-center ${method === 'cod' ? 'border-black bg-gray-50' : ''}`}
-                onClick={() => setMethod('cod')}
-              >
-                <input
-                  type="radio"
-                  id="cod"
-                  name="paymentMethod"
-                  checked={method === 'cod'}
-                  onChange={() => setMethod('cod')}
-                  className="mr-3"
-                />
-                <label htmlFor="cod" className="cursor-pointer flex-1">Cash on Delivery</label>
-                <img src={assets.cod_icon || '/cash-icon.png'} alt="Cash on Delivery" className="w-8 h-8" />
-              </div>
-
-              <div
-                className={`border p-4 rounded-lg cursor-pointer flex items-center ${method === 'card' ? 'border-black bg-gray-50' : ''}`}
-                onClick={() => setMethod('card')}
-              >
-                <input
-                  type="radio"
-                  id="card"
-                  name="paymentMethod"
-                  checked={method === 'card'}
-                  onChange={() => setMethod('card')}
-                  className="mr-3"
-                />
-                <label htmlFor="card" className="cursor-pointer flex-1">Credit/Debit Card</label>
-                <img src={assets.card_icon || '/card-icon.png'} alt="Card Payment" className="w-8 h-8" />
-              </div>
-
-              <div
-                className={`border p-4 rounded-lg cursor-pointer flex items-center ${method === 'paypal' ? 'border-black bg-gray-50' : ''}`}
-                onClick={() => setMethod('paypal')}
-              >
-                <input
-                  type="radio"
-                  id="paypal"
-                  name="paymentMethod"
-                  checked={method === 'paypal'}
-                  onChange={() => setMethod('paypal')}
-                  className="mr-3"
-                />
-                <label htmlFor="paypal" className="cursor-pointer flex-1">PayPal</label>
-                <img src={assets.paypal_icon || '/paypal-icon.png'} alt="PayPal" className="w-8 h-8" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Order Summary */}
-        <div>
-          <div className="bg-gray-50 p-6 rounded-xl shadow-sm">
-            <h3 className="text-2xl font-semibold mb-6">Order Summary</h3>
-            <div className="space-y-4 mb-6">
-              {cartData.map((item, index) => (
-                <div key={index} className="flex justify-between items-center">
-                  <div className="flex items-center">
-                    <img
-                      src={item.image && item.image[0]}
-                      alt={item.name}
-                      className="w-16 h-16 object-cover rounded-md mr-4"
-                    />
-                    <div>
-                      <p className="font-medium">{item.name}</p>
-                      <p className="text-sm text-gray-500">Size: {item.size} × {item.quantity}</p>
-                    </div>
-                  </div>
-                  <span>{currency}{(item.price * item.quantity).toFixed(2)}</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
+              {[
+                "fullName",
+                "email",
+                "phone",
+                "address",
+                "city",
+                "state",
+                "postalCode",
+                "country",
+              ].map((field) => (
+                <div
+                  key={field}
+                  className={field === "address" ? "md:col-span-2" : ""}
+                >
+                  <input
+                    type={field === "email" ? "email" : "text"}
+                    name={field}
+                    placeholder={field.replace(/([A-Z])/g, " $1").toUpperCase()}
+                    value={formData[field]}
+                    onChange={handleInputChange}
+                    onBlur={handleInputBlur}
+                    inputMode={
+                      field === "phone"
+                        ? "tel"
+                        : field === "postalCode"
+                          ? "text"
+                          : undefined
+                    }
+                    className={`w-full py-3 border-b outline-none focus:border-[#003366] transition-all text-sm placeholder:text-gray-500 placeholder:text-[10px] placeholder:tracking-widest ${
+                      fieldErrors[field] && touchedFields[field]
+                        ? "border-red-500"
+                        : "border-gray-200"
+                    }`}
+                  />
+                  {fieldErrors[field] && touchedFields[field] && (
+                    <p className="mt-2 text-xs text-red-500">
+                      {fieldErrors[field]}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
-            <div className="border-t pt-4">
-              <div className="flex justify-between mb-2">
-                <span className="text-gray-600">Subtotal</span>
-                <span>{currency}{subtotal.toFixed(2)}</span>
+          </section>
+
+          {/* 2. Payment Method Section */}
+          <section>
+            <div className="flex items-center gap-4 mb-8">
+              <span className="w-8 h-[1px] bg-gray-300"></span>
+              <h3 className="text-[11px] font-bold tracking-[0.3em] uppercase text-gray-500">
+                02. Payment Method
+              </h3>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                { id: "cod", label: "Cash On Delivery", icon: assets.cod_logo },
+                { id: "card", label: "Credit Card", icon: assets.stripe_logo },
+                { id: "paypal", label: "PayPal", icon: assets.razorpay_logo },
+              ].map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => setMethod(item.id)}
+                  className={`flex flex-col items-center justify-center p-4 border transition-all cursor-pointer ${
+                    method === item.id
+                      ? "border-[#003366] bg-[#FDFBF7]"
+                      : "border-gray-100 hover:border-gray-300"
+                  }`}
+                >
+                  <img
+                    src={item.icon}
+                    alt={item.id}
+                    className="w-14 h-8 mb-4 opacity-80 "
+                  />
+                  <p
+                    className={`text-[9px] font-bold tracking-widest uppercase ${
+                      method === item.id ? "text-[#003366]" : "text-gray-400"
+                    }`}
+                  >
+                    {item.label}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        {/* --- Right Side: Summary Sidebar --- */}
+        <div className="lg:w-[400px]">
+          <div className="bg-[#F2EDE4] p-8 sticky top-32">
+            <h3
+              className="text-[11px] font-bold tracking-[0.3em] uppercase mb-8"
+              style={{ color: brandBlue }}
+            >
+              Review Order
+            </h3>
+
+            <AnimatePresence>
+              {error && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  className="mb-6 rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700"
+                >
+                  {error}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div className="max-h-60 overflow-y-auto mb-6 pr-2 space-y-4">
+              {cartData.map((item, index) => (
+                <div
+                  key={index}
+                  className="flex gap-4 items-center bg-white/50 p-2 rounded-sm"
+                >
+                  <img
+                    src={item.image[0]}
+                    alt={item.name}
+                    className="w-12 h-14 object-cover"
+                  />
+                  <div className="flex-1">
+                    <p className="text-[10px] font-bold text-[#003366] truncate uppercase">
+                      {item.name}
+                    </p>
+                    <p className="text-[9px] text-gray-400 uppercase tracking-tighter">
+                      Qty: {item.quantity} | Size: {item.size}
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-medium">
+                    {currency}
+                    {(item.price * item.quantity).toLocaleString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-3 pt-6 border-t border-gray-300">
+              <div className="flex justify-between text-[11px] text-gray-500 tracking-widest">
+                <span>SUBTOTAL</span>
+                <span>
+                  {currency}
+                  {subtotal.toLocaleString()}.00
+                </span>
               </div>
-              <div className="flex justify-between mb-2">
-                <span className="text-gray-600">Discount</span>
-                <span>-{currency}{discount.toFixed(2)}</span>
+              <div className="flex justify-between text-[11px] text-gray-500 tracking-widest">
+                <span>SHIPPING</span>
+                <span className="italic">FREE</span>
               </div>
-              <div className="flex justify-between mb-2">
-                <span className="text-gray-600">Shipping</span>
-                <span>Free</span>
-              </div>
-              <div className="flex justify-between font-bold text-lg border-t pt-4 mt-4">
-                <span>Total</span>
-                <span>{currency}{total.toFixed(2)}</span>
+              <div className="flex justify-between items-end pt-4 mt-2 border-t border-[#003366]/20">
+                <b
+                  className="text-[11px] tracking-[0.3em] uppercase"
+                  style={{ color: brandBlue }}
+                >
+                  Total
+                </b>
+                <b className="text-xl" style={{ color: brandBlue }}>
+                  {currency}
+                  {(subtotal - discount).toLocaleString()}.00
+                </b>
               </div>
             </div>
+
             <button
               onClick={placeOrder}
-              className="mt-8 w-full py-3 bg-black text-white rounded-lg hover:bg-gray-800 transition"
+              className="w-full mt-10 py-4 bg-[#003366] text-white text-[10px] font-bold tracking-[0.3em] hover:opacity-80 transition-all duration-500 shadow-xl shadow-[#003366]/10"
             >
-              Place Order
+              PLACE ORDER NOW
             </button>
+
             <button
-              onClick={() => navigate('/cart')}
-              className="mt-4 w-full py-3 border border-black text-black rounded-lg hover:bg-gray-100 transition"
+              onClick={() => navigate("/cart")}
+              className="w-full mt-3 py-3 border border-[#003366] text-[#003366] text-[9px] font-bold tracking-[0.3em] hover:bg-white transition-all"
             >
-              Back to Cart
+              RETURN TO CART
             </button>
           </div>
         </div>

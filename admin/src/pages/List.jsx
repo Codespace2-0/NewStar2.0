@@ -2,15 +2,17 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import { backendUrl, currency } from "../App";
 import { toast } from "react-toastify";
-import { Pencil, X } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import jsPDF from "jspdf";
-import { autoTable } from "jspdf-autotable"; 
+import { jsPDF } from "jspdf";
+import { autoTable } from "jspdf-autotable";
 import { assets } from "../assets/assets";
+import { addPdfLogo } from "../utils/pdf";
 
 const List = ({ token }) => {
   const [list, setList] = useState([]);
   const navigate = useNavigate();
+  const brandBlue = "#003366";
 
   const fetchList = async () => {
     try {
@@ -21,130 +23,186 @@ const List = ({ token }) => {
         toast.error(response.data.message);
       }
     } catch (error) {
-      console.log(error);
       toast.error(error.message);
     }
   };
 
   const removeProduct = async (id) => {
-    try {
-      const response = await axios.post(
-        backendUrl + "/api/product/remove",
-        { id },
-        { headers: { token } }
-      );
-
-      if (response.data.success) {
-        toast.success(response.data.message);
-        await fetchList();
-      } else {
-        toast.error(response.data.message);
+    if (window.confirm("Are you sure you want to remove this star product?")) {
+      try {
+        const response = await axios.post(
+          backendUrl + "/api/product/remove",
+          { id },
+          { headers: { token } },
+        );
+        if (response.data.success) {
+          toast.success("Product removed successfully");
+          await fetchList();
+        }
+      } catch (error) {
+        toast.error(error.message);
       }
-    } catch (error) {
-      console.log(error);
-      toast.error(error.message);
     }
   };
 
-  const editProduct = async (id) => {
+  const editProduct = (id) => {
     navigate("/add", { state: { id } });
   };
 
   const handleDownload = () => {
     const doc = new jsPDF();
-      
-    const xPosition = doc.internal.pageSize.width - 50; // X position (Right-aligned)
-    const yPosition = 5; // Y position (Top of the page)
-    const imageWidth = 40; // Image width
-    const imageHeight = 20; // Image height
-          
-    doc.addImage(assets.logo, 'PNG', xPosition, yPosition, imageWidth, imageHeight);
-      
+    addPdfLogo(doc, 5);
+
     doc.setFontSize(18);
-    doc.text("Product Detail List", 14, 20);
-        
-    const headers = [["Product Name", "Category", "Price", "Available Sizes","Uploaded On"]];
-    const rows = list.map((item) => {
-             
-    const createdAt = new Date(item.createdAt);
-    const date = createdAt.toLocaleDateString(); // Get the date part
-    const time = createdAt.toLocaleTimeString(); // Get the time part
-              
-    return[
+    doc.setTextColor(0, 51, 102);
+    doc.text("Inventory Report", 14, 20);
+
+    // --- Updated PDF Headers and Rows ---
+    const headers = [
+      ["Product", "Supplier", "Stock", "Category", "Price", "Date"],
+    ];
+    const rows = list.map((item) => [
       item.name,
+      item.supplier?.supplierName || "N/A", // Pulling supplier name
+      item.stock || 0, // Pulling stock
       item.category,
-      item.price,
-      item.sizes.map(size=>size),
-      `${date}\n${time}`
-      ]
-    });
-        
-    autoTable(doc,{
+      `${currency} ${item.price}`,
+      new Date(item.createdAt).toLocaleDateString(),
+    ]);
+
+    autoTable(doc, {
       startY: 30,
       head: headers,
       body: rows,
+      headStyles: { fillColor: [0, 51, 102] },
     });
-        
-    doc.save("Product_List.pdf");
-    };
+
+    doc.save("NewStar_Full_Inventory.pdf");
+  };
 
   useEffect(() => {
     fetchList();
   }, []);
 
   return (
-    <>
-      <div className="flex items-center justify-between mb-2">
-        <p>All Products List</p>
+    <div className="w-full animate-fadeIn">
+      <div className="flex flex-col sm:flex-row items-center justify-between mb-8 gap-4">
+        <div>
+          <h1 className="text-xl font-bold text-gray-900 tracking-tight">
+            Product Inventory
+          </h1>
+          <p className="text-xs text-gray-500 uppercase tracking-widest mt-1">
+            Manage collection & logistics
+          </p>
+        </div>
         <button
           onClick={handleDownload}
-          className="px-3 py-1 text-white bg-blue-500 rounded"
+          className="flex items-center gap-2 px-6 py-2.5 text-white text-[10px] font-bold tracking-widest uppercase transition-all hover:bg-black shadow-lg"
+          style={{ backgroundColor: brandBlue }}
         >
-          Download PDF
+          <img src={assets.order_icon} className="w-3 brightness-200" alt="" />
+          Export Detailed Report
         </button>
       </div>
-      <div className="flex flex-col gap-2">
-        <div className="hidden md:grid grid-cols-[1fr_3fr_1fr_1fr_1fr] items-center py-1 px-2 border bg-gray-100 text-sm">
-          <b>Image</b>
-          <b>Name</b>
-          <b>Category</b>
-          <b>Price</b>
-          <b className="text-center">Action</b>
+
+      <div className="bg-white border border-gray-100 rounded-sm overflow-hidden shadow-sm">
+        {/* --- Updated Table Head Grid --- */}
+        <div className="hidden md:grid grid-cols-[0.8fr_2fr_1.2fr_1fr_0.8fr_1fr_1fr] items-center py-4 px-6 bg-[#FDFBF7] border-b border-gray-100">
+          <b className="text-[10px] tracking-widest uppercase text-gray-900">
+            Preview
+          </b>
+          <b className="text-[10px] tracking-widest uppercase text-gray-900">
+            Description
+          </b>
+          <b className="text-[10px] tracking-widest uppercase text-gray-900">
+            Supplier
+          </b>
+          <b className="text-[10px] tracking-widest uppercase text-gray-900">
+            Category
+          </b>
+          <b className="text-[10px] tracking-widest uppercase text-center text-gray-900">
+            Stock
+          </b>
+          <b className="text-[10px] tracking-widest uppercase text-gray-900">
+            Price
+          </b>
+          <b className="text-[10px] tracking-widest uppercase text-center text-gray-900">
+            Actions
+          </b>
         </div>
 
-        {list.map((item, index) => (
-          <div
-            className="grid grid-cols-[1fr_3fr_1fr] md:grid-cols-[1fr_3fr_1fr_1fr_1fr] items-center gap-2 py-1 px-2 border text-sm"
-            key={index}
-          >
-            <img className="w-12" src={item.image[0]} alt="" />
-            <p>{item.name}</p>
-            <p>{item.category}</p>
-            <p>
-              {currency}
-              {item.price}
-            </p>
-            <div className="flex justify-end gap-2 md:justify-center">
-              <Pencil
-                className="text-blue-500 cursor-pointer"
-                size={18}
-                onClick={() => editProduct(item._id)}
-              />
-              <X
-                className="text-red-500 cursor-pointer"
-                size={18}
-                onClick={() => removeProduct(item._id)}
-              />
+        <div className="flex flex-col">
+          {list.length > 0 ? (
+            list.map((item, index) => (
+              <div
+                // --- Updated Table Body Grid ---
+                className="grid grid-cols-[1fr_2fr_1fr] md:grid-cols-[0.8fr_2fr_1.2fr_1fr_0.8fr_1fr_1fr] items-center gap-4 py-4 px-6 border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors"
+                key={index}
+              >
+                <img
+                  className="w-16 h-20 object-cover rounded-sm bg-gray-50"
+                  src={item.image[0]}
+                  alt=""
+                />
+
+                <div>
+                  <p className="font-bold text-gray-900 text-sm uppercase">
+                    {item.name}
+                  </p>
+                  <p className="text-[10px] text-gray-400 mt-1 uppercase">
+                    {item.subCategory}
+                  </p>
+                </div>
+
+                {/* Supplier Name */}
+                <p className="text-xs font-semibold text-gray-600 md:block hidden italic">
+                  {item.supplier?.supplierName || "No Supplier"}
+                </p>
+
+                {/* Category Badge */}
+                <p className="md:block hidden text-center md:text-left">
+                  <span className="px-2 py-1 bg-[#F2EDE4] rounded-full text-[10px] font-bold text-[#003366]">
+                    {item.category}
+                  </span>
+                </p>
+
+                {/* Stock Count with Conditional Color */}
+                <p
+                  className={`text-xs font-bold text-center md:block hidden ${item.stock < 5 ? "text-red-500" : "text-gray-700"}`}
+                >
+                  {item.stock}
+                </p>
+
+                <p className="text-sm font-bold text-gray-900">
+                  {currency}
+                  {item.price.toLocaleString()}
+                </p>
+
+                <div className="flex justify-end gap-4 md:justify-center">
+                  <div
+                    onClick={() => editProduct(item._id)}
+                    className="p-2 hover:bg-blue-50 text-blue-600 rounded-full cursor-pointer transition-colors"
+                  >
+                    <Pencil size={16} />
+                  </div>
+                  <div
+                    onClick={() => removeProduct(item._id)}
+                    className="p-2 hover:bg-red-50 text-red-500 rounded-full cursor-pointer transition-colors"
+                  >
+                    <Trash2 size={16} />
+                  </div>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="py-20 text-center text-gray-400 italic">
+              No products found.
             </div>
-          </div>
-        ))}
+          )}
+        </div>
       </div>
-    </>
+    </div>
   );
 };
 
 export default List;
-
-
-
-

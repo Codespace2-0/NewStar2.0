@@ -1,178 +1,225 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { assets } from "../assets/assets";
 import { useNavigate } from "react-router-dom";
-import { toast } from 'react-toastify';
-
+import { toast } from "react-toastify";
+import { motion } from "framer-motion";
+import Title from "../components/Title";
 
 const ProfilePage = () => {
   const [user, setUser] = useState(null);
-  const navigate=useNavigate();
+  const navigate = useNavigate();
+
+  const brandBlue = "#003366";
+  const maisonetteCream = "#F2EDE4";
 
   const [isEditing, setIsEditing] = useState(false);
   const [updatedUser, setUpdatedUser] = useState({
     name: "",
     email: "",
     address: "",
-    phone: ""
+    phone: "",
   });
 
   const handleChange = (e) => {
     setUpdatedUser({ ...updatedUser, [e.target.name]: e.target.value });
   };
 
-  const handleClick=()=>{
-    navigate("/");
-  }
+  const handleDelete = async () => {
+    if (
+      !window.confirm(
+        "Are you sure you want to delete your account? This cannot be undone.",
+      )
+    )
+      return;
+    try {
+      await axios.delete(`http://localhost:5000/api/users/${user._id}`);
+      toast.info("Account Closed Successfully");
+      localStorage.clear();
+      setUser(null);
+      navigate("/");
+    } catch (error) {
+      toast.error("Failed to delete user.");
+    }
+  };
 
-  const handlemultipleaction=()=>{
-    handleClick();
-    handleDelete();
-  }
-
-  useEffect(() => {
-    getActiveUser();
-  }, []);
-
-  // get current user  from backend
   const getActiveUser = async () => {
     try {
-
-      const usertoken=localStorage.getItem("token");
-      const response = await axios.get("http://localhost:5000/api/users/active",
+      const usertoken = localStorage.getItem("token");
+      const response = await axios.get(
+        "http://localhost:5000/api/users/active",
         {
-          headers: {
-            Authorization: `Bearer ${usertoken}`,
-          },
-        }
+          headers: { Authorization: `Bearer ${usertoken}` },
+        },
       );
       setUser(response.data);
       setUpdatedUser({
         name: response.data.name,
         email: response.data.email,
         address: response.data.address,
-        phone: response.data.phone
+        phone: response.data.phone,
       });
     } catch (error) {
       console.error("Error fetching user data", error);
     }
   };
 
-  // Handle delete user
-  const handleDelete = async () => {
-    if (!user) return;
-    try {
-      await axios.delete(`http://localhost:5000/api/users/${user._id}`);
-      toast.info("User Deleted Successfully");
-      localStorage.removeItem("userId");
-      localStorage.removeItem("userName");
-      localStorage.removeItem("token");
-      setUser(null); // Clear user data after deletion
-    } catch (error) {
-      console.error("Error deleting user", error);
-      alert("Failed to delete user.");
-    }
-  };
-
-  //Update User Functionality
   const handleUpdate = async () => {
     try {
       const usertoken = localStorage.getItem("token");
-      const response = await axios.put(`http://localhost:5000/api/users/update/${user._id}`, updatedUser, {
-        headers: {
-          Authorization: `Bearer ${usertoken}`,
+      const response = await axios.put(
+        `http://localhost:5000/api/users/update/${user._id}`,
+        updatedUser,
+        {
+          headers: { Authorization: `Bearer ${usertoken}` },
         },
-      });
+      );
       toast.success("Profile Updated Successfully");
       setUser(response.data);
       setIsEditing(false);
     } catch (error) {
-      console.error("Error updating user", error);
       toast.error("Failed to update profile.");
     }
   };
 
-  if (!user) return <p>Loading...</p>;
+  useEffect(() => {
+    getActiveUser();
+  }, []);
+
+  if (!user)
+    return (
+      <div className="flex justify-center items-center min-h-[60vh]">
+        <div
+          className="animate-spin rounded-full h-8 w-8 border-b-2"
+          style={{ borderColor: brandBlue }}
+        ></div>
+      </div>
+    );
 
   return (
-    <div className="max-w-4xl p-20 mx-auto bg-[#F3F9FA] dark:bg-[#0e0e18] rounded-lg  mt-20 mb-10">
-      <div className="flex flex-col items-center p-5 text-white bg-green-500 rounded-t-lg sm:flex-row">
-        <div className="w-32 h-32 mb-4 mr-6 overflow-hidden rounded-full sm:mb-0 sm:mt-4">
-          <img src={assets.hero_img} alt="Profile" className="object-cover w-full h-full" />
-        </div>
-        <div className="text-center sm:text-left">
-          <h2 className="text-4xl font-semibold">Welcome Back<br/> <span className="text-blue-950">Mr.{user.name}</span></h2>
-        </div>
+    <div className="px-4 sm:px-[5vw] md:px-[7vw] lg:px-[10vw] pt-10 pb-20">
+      {/* Header Section */}
+      <div className="text-3xl text-center py-10">
+        <Title text1={"ACCOUNT"} text2={"PROFILE"} />
+        <p
+          className="text-sm font-serif italic mt-2"
+          style={{ color: brandBlue }}
+        >
+          Manage your personal information and preferences
+        </p>
       </div>
 
-      <div className="p-6 bg-white rounded-b-lg">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block font-semibold">Full Name</label>
-            <input 
-              type="text"
-              name="name"
-              value={isEditing ? updatedUser.name : user.name}
-              onChange={handleChange}
-              className="w-full p-2 border rounded-lg"
-              readOnly={!isEditing}
+      <div className="max-w-4xl mx-auto flex flex-col md:flex-row gap-12 items-start">
+        {/* Left Side: Profile Image/Header */}
+        <motion.div
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="w-full md:w-1/3 flex flex-col items-center"
+        >
+          <div className="relative group">
+            <div className="absolute -top-2 -left-2 w-full h-full bg-[#F2EDE4] rounded-sm -z-10"></div>
+            <img
+              src={assets.hero_img}
+              alt="Profile"
+              className="w-48 h-48 object-cover rounded-sm shadow-sm border border-gray-100"
             />
           </div>
-          <div>
-            <label className="block font-semibold">User Email</label>
-            <input 
-               type="text"
-               name="email"
-               value={isEditing ? updatedUser.email : user.email}
-               onChange={handleChange}
-               className="w-full p-2 border rounded-lg"
-               readOnly={!isEditing}
-            />
-          </div>
-          <div>
-            <label className="block font-semibold">Address</label>
-            <input 
-             type="text"
-             name="address"
-             value={isEditing ? updatedUser.address : user.address}
-             onChange={handleChange}
-             className="w-full p-2 border rounded-lg"
-             readOnly={!isEditing}
-            />
-          </div>
-          <div>
-            <label className="block font-semibold">Contact No</label>
-            <input
-               type="text"
-               name="phone"
-               value={isEditing ? updatedUser.phone : user.phone}
-               onChange={handleChange}
-               className="w-full p-2 border rounded-lg"
-               readOnly={!isEditing} 
-             />
-          </div>
-        </div>
+          <h2 className="mt-6 text-xl font-medium text-gray-800 uppercase tracking-widest text-center">
+            {user.name}
+          </h2>
+          <p className="text-gray-500 text-sm italic">{user.email}</p>
+        </motion.div>
 
-        <div className="flex justify-between mt-4">
-          <button className="px-4 py-2 text-white bg-red-500 rounded-lg" onClick={handlemultipleaction}>
-            Delete Profile
-          </button>
-          {isEditing ? (
-            <div className="flex space-x-4">
-            <button className="px-4 py-2 text-white bg-blue-500 rounded-lg" onClick={() => setIsEditing(false)}>
-              Cancel
+        {/* Right Side: Form Details */}
+        <motion.div
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="w-full md:w-2/3 bg-[#FDFBF7] p-8 rounded-sm border border-gray-100 shadow-sm"
+        >
+          <div className="grid grid-cols-1 gap-6">
+            {[
+              {
+                label: "Full Name",
+                name: "name",
+                value: isEditing ? updatedUser.name : user.name,
+              },
+              {
+                label: "Email Address",
+                name: "email",
+                value: isEditing ? updatedUser.email : user.email,
+              },
+              {
+                label: "Physical Address",
+                name: "address",
+                value: isEditing ? updatedUser.address : user.address,
+              },
+              {
+                label: "Phone Number",
+                name: "phone",
+                value: isEditing ? updatedUser.phone : user.phone,
+              },
+            ].map((field) => (
+              <div key={field.name} className="flex flex-col gap-1">
+                <label
+                  className="text-[10px] uppercase tracking-[0.2em] font-bold"
+                  style={{ color: brandBlue }}
+                >
+                  {field.label}
+                </label>
+                <input
+                  type="text"
+                  name={field.name}
+                  value={field.value}
+                  onChange={handleChange}
+                  readOnly={!isEditing}
+                  className={`w-full p-3 text-sm transition-all duration-300 outline-none border-b ${
+                    isEditing
+                      ? "border-gray-400 bg-white"
+                      : "border-transparent bg-transparent text-gray-600"
+                  }`}
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex flex-col sm:flex-row justify-between items-center mt-12 gap-4">
+            <button
+              onClick={handleDelete}
+              className="text-[10px] uppercase tracking-widest text-red-400 hover:text-red-600 underline transition"
+            >
+              Close My Account
             </button>
-            <button className="px-4 py-2 text-white bg-green-500 rounded-lg" onClick={handleUpdate}>
-              Save Changes
-            </button>
-            
+
+            <div className="flex gap-4 w-full sm:w-auto">
+              {isEditing ? (
+                <>
+                  <button
+                    className="flex-1 px-8 py-3 text-xs uppercase tracking-widest border border-gray-200 hover:bg-white transition"
+                    onClick={() => setIsEditing(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="flex-1 px-8 py-3 text-xs uppercase tracking-widest text-white transition hover:opacity-90"
+                    style={{ backgroundColor: brandBlue }}
+                    onClick={handleUpdate}
+                  >
+                    Save Changes
+                  </button>
+                </>
+              ) : (
+                <button
+                  className="w-full sm:w-auto px-12 py-3 text-xs uppercase tracking-widest text-white transition hover:opacity-90"
+                  style={{ backgroundColor: brandBlue }}
+                  onClick={() => setIsEditing(true)}
+                >
+                  Edit Profile
+                </button>
+              )}
             </div>
-            ) : (
-            <button className="px-4 py-2 text-white bg-yellow-500 rounded-lg" onClick={() => setIsEditing(true)}>
-              Edit Profile
-            </button>
-            )}
-        </div>
+          </div>
+        </motion.div>
       </div>
     </div>
   );

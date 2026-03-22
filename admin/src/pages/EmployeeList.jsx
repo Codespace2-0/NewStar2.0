@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import jsPDF from "jspdf";
+import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable"; 
 import { assets } from "../assets/assets";
 import { toast } from "react-toastify";
-import { Pencil, X } from "lucide-react";
+import { Pencil, Trash2, UserPlus, Download } from "lucide-react";
+import { addPdfLogo } from "../utils/pdf";
 
 const EmployeeList = () => {
   const [employees, setEmployees] = useState([]);
@@ -19,71 +20,65 @@ const EmployeeList = () => {
 
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState(null);
+  
+  const brandBlue = "#003366";
+  const brandCream = "#F2EDE4";
 
   const fetchEmployees = async () => {
     try {
       const response = await axios.get("http://localhost:5000/api/employees");
       setEmployees(response.data);
     } catch (error) {
-      console.error("Error fetching employees:", error);
+      toast.error("Error accessing personnel registry");
     }
   };
-
 
   useEffect(() => {
     fetchEmployees();
   }, []);
 
-  
   const handleDownload = () => {
     const doc = new jsPDF();
+    addPdfLogo(doc, 10);
 
-    const xPosition = doc.internal.pageSize.width - 50; // X position (Right-aligned)
-    const yPosition = 5; // Y position (Top of the page)
-    const imageWidth = 40; // Image width
-    const imageHeight = 20; // Image height
-    
-    doc.addImage(assets.logo, 'PNG', xPosition, yPosition, imageWidth, imageHeight);
-
-    doc.setFontSize(18);
-    doc.text("Employee List", 14, 20);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(20);
+    doc.setTextColor(0, 51, 102); // New Star Blue
+    doc.text("Official Employee Directory", 14, 25);
   
-    const headers = [["Name", "Email", "Role", "Phone ","Address","Created On"]];
-    const rows = employees.map((emp) =>{ 
-      
-      const createdAt = new Date(emp.createdAt);
-      const date = createdAt.toLocaleDateString(); // Get the date part
-      const time = createdAt.toLocaleTimeString(); // Get the time part
-
-      return[
-      emp.empName,
+    const headers = [["Name", "Email", "Role", "Phone", "Address", "Joined"]];
+    const rows = employees.map((emp) => [
+      emp.empName.toUpperCase(),
       emp.empEmail,
       emp.role,
       emp.phone,
       emp.address,
-      `${date}\n${time}`
-    ]});
+      new Date(emp.createdAt).toLocaleDateString()
+    ]);
   
-    autoTable(doc,{
-      startY: 30,
+    autoTable(doc, {
+      startY: 35,
       head: headers,
       body: rows,
+      headStyles: { fillColor: [0, 51, 102] },
+      styles: { fontSize: 9 }
     });
   
-    doc.save("employees.pdf");
+    doc.save("NewStar_Staff_List.pdf");
   };
 
-  // Handle delete
   const deleteEmployee = async (id) => {
-    try {
-      await axios.delete(`http://localhost:5000/api/employees/${id}`);
-      setEmployees(employees.filter((employee) => employee._id !== id));
-    } catch (error) {
-      console.error("Error deleting employee:", error);
+    if (window.confirm("Are you sure you want to remove this team member?")) {
+      try {
+        await axios.delete(`http://localhost:5000/api/employees/${id}`);
+        setEmployees(employees.filter((employee) => employee._id !== id));
+        toast.success("Employee record removed");
+      } catch (error) {
+        toast.error("Unauthorized or server error during deletion");
+      }
     }
   };
 
-  // Handle edit button click
   const handleEditClick = (employee) => {
     setEditEmployee(employee._id);
     setFormData({
@@ -92,11 +87,10 @@ const EmployeeList = () => {
       role: employee.role,
       phone: employee.phone,
       address: employee.address,
-    })
+    });
     setPreview(employee.image);
   };
 
-  // Handle form input change
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
@@ -109,184 +103,127 @@ const EmployeeList = () => {
     }
   };
 
-  // Handle update
   const handleUpdate = async (e) => {
     e.preventDefault();
-
     const Data = new FormData();
-    Object.keys(formData).forEach((key) => {
-      Data.append(key, formData[key]);
-    });
+    Object.keys(formData).forEach((key) => Data.append(key, formData[key]));
+    if(image instanceof File) Data.append("image", image);
+    else Data.append("image", preview);
 
-    if(image instanceof File){
-      Data.append("image", image);
-    }
-    else{
-      Data.append("image", preview);
-    }
     try {
       await axios.put(`http://localhost:5000/api/employees/${editEmployee}`, Data);
-      toast.success("Employee Updated Successfully ");
-      setFormData({ empName: "", empEmail: "", empPassword: "", role: "", phone: "",address:"" });
-      setImage(null);
-      setPreview(null);
-      fetchEmployees();
+      toast.success("Personnel data updated successfully");
       setEditEmployee(null);
+      fetchEmployees();
     } catch (error) {
-      console.error("Error updating employee:", error);
+      toast.error("Update failed");
     }
   };
 
   return (
-    <div className="container mx-auto p-4">
-      
-      <div className="flex items-center justify-between mb-2">
-      <h2 className="text-2xl font-bold mb-4">Employee List</h2>
-      <button
-        onClick={handleDownload}
-        className="px-4 py-2 bg-blue-600 text-white rounded mb-4"
-      >
-        Download as PDF
-      </button>
+    <div className="w-full">
+      {/* --- Page Header --- */}
+      <div className="flex flex-col md:flex-row items-center justify-between mb-10 gap-6">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 tracking-tight">Staff Directory</h2>
+          <p className="text-[10px] text-gray-500 uppercase tracking-[0.2em] mt-1">Personnel & Access Management</p>
+        </div>
+        <button
+          onClick={handleDownload}
+          className="flex items-center gap-2 px-6 py-2.5 text-white text-[10px] font-bold tracking-widest uppercase hover:bg-black transition-all shadow-lg"
+          style={{ backgroundColor: brandBlue }}
+        >
+          <Download size={14} />
+          Export Personnel PDF
+        </button>
       </div>
 
-      {/* Update Form */}
+      {/* --- Edit Modal Style Form --- */}
       {editEmployee && (
-      <div className="mb-6 p-4 border rounded-lg shadow-md bg-gray-100">
-        <h2 className="text-xl font-bold mb-4">Edit Employee</h2>
+        <div className="mb-12 p-8 bg-[#FDFBF7] border border-[#003366]/10 rounded-sm">
+          <h3 className="text-xs font-bold tracking-[0.3em] uppercase mb-8" style={{ color: brandBlue }}>
+            Update Employee Profile
+          </h3>
 
-        <form onSubmit={handleUpdate} className="flex flex-col md:flex-row gap-6">
-        {/* Left - Image Upload */}
-        <div className="flex flex-col items-center md:items-start">
-        <p className="mb-2 font-medium">Upload Image</p>
-        <label htmlFor="image" className="cursor-pointer">
-          <img
-            src={preview||assets.upload_area }
-            alt="Employee"
-            className="w-40 h-56 object-cover rounded-md border mb-2"
-          />
-          <input
-            id="image"
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={handleImageChange}
-          />
-          </label>
-        </div>
+          <form onSubmit={handleUpdate} className="flex flex-col lg:flex-row gap-10">
+            <div className="flex flex-col items-center">
+              <label htmlFor="image" className="cursor-pointer group relative">
+                <img
+                  src={preview || assets.upload_area}
+                  className="w-32 h-40 object-cover rounded-sm border-2 border-dashed border-gray-200 group-hover:border-[#003366] transition-all"
+                  alt="Preview"
+                />
+                <input id="image" type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
+              </label>
+            </div>
 
-        {/* Right - Form Inputs */}
-        <div className="flex-1">
-        <input
-          type="text"
-          name="empName"
-          value={formData.empName}
-          onChange={handleChange}
-          placeholder="Name"
-          className="border p-2 rounded w-full mb-2"
-          required
-        />
-        <input
-          type="email"
-          name="empEmail"
-          value={formData.empEmail}
-          onChange={handleChange}
-          placeholder="Email"
-          className="border p-2 rounded w-full mb-2"
-          required
-        />
-        <input
-          type="text"
-          name="role"
-          value={formData.role}
-          onChange={handleChange}
-          placeholder="Role"
-          className="border p-2 rounded w-full mb-2"
-          required
-        />
-        <input
-          type="text"
-          name="phone"
-          value={formData.phone}
-          onChange={handleChange}
-          placeholder="Phone"
-          className="border p-2 rounded w-full mb-2"
-        />
-        <input
-          type="text"
-          name="address"
-          value={formData.address}
-          onChange={handleChange}
-          placeholder="Address"
-          className="border p-2 rounded w-full mb-2"
-        />
-        <div className="flex gap-2">
-          <button type="submit" className="bg-green-500 text-white px-4 py-2 rounded">
-            Update
-          </button>
-          <button
-            type="button"
-            className="bg-gray-500 text-white px-4 py-2 rounded"
-            onClick={() => setEditEmployee(null)}
-          >
-            Cancel
-          </button>
-          </div>
+            <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <input type="text" name="empName" value={formData.empName} onChange={handleChange} placeholder="FULL NAME" className="border-b border-gray-200 py-2 outline-none focus:border-[#003366] text-sm uppercase tracking-wider" required />
+              <input type="email" name="empEmail" value={formData.empEmail} onChange={handleChange} placeholder="EMAIL" className="border-b border-gray-200 py-2 outline-none focus:border-[#003366] text-sm" required />
+              <input type="text" name="role" value={formData.role} onChange={handleChange} placeholder="ROLE" className="border-b border-gray-200 py-2 outline-none focus:border-[#003366] text-sm uppercase tracking-wider" required />
+              <input type="text" name="phone" value={formData.phone} onChange={handleChange} placeholder="PHONE" className="border-b border-gray-200 py-2 outline-none focus:border-[#003366] text-sm" />
+              <input type="text" name="address" value={formData.address} onChange={handleChange} placeholder="ADDRESS" className="border-b border-gray-200 py-2 outline-none focus:border-[#003366] text-sm md:col-span-2" />
+              
+              <div className="flex gap-4 mt-4">
+                <button type="submit" className="px-8 py-3 bg-[#003366] text-white text-[10px] font-bold tracking-widest uppercase hover:bg-black transition-all">Save Changes</button>
+                <button type="button" onClick={() => setEditEmployee(null)} className="px-8 py-3 border border-gray-200 text-gray-400 text-[10px] font-bold tracking-widest uppercase hover:bg-gray-100">Cancel</button>
+              </div>
+            </div>
+          </form>
         </div>
-        </form>
-      </div>
       )}
 
-
-      <table className="w-full border-separate border-spacing-y-2  ">
-        <thead>
-          <tr className="bg-gray-200 pb-2">
-            <th className=" p-2">Image</th>
-            <th className=" p-2">Name</th>
-            <th className="">Email</th>
-            <th className=" p-2">Role</th>
-            <th className=" p-2">Phone</th>
-            <th className=" p-2">Address</th>
-            <th className=" p-2">Actions</th>
-          </tr>
-        </thead>
-        <tbody >
-          {employees.length > 0 ? (
-            employees.map((employee) => (
-              <tr key={employee._id} >
-                <td><img className="w-12 h-12 object-cover rounded-md p-2" src={employee.image} alt={employee.supplierName} /></td>
-                <td className=" p-2">{employee.empName}</td>
-                <td className=" p-2">{employee.empEmail}</td>
-                <td className=" p-2">{employee.role}</td>
-                <td className=" p-2">{employee.phone}</td>
-                <td className=" p-2">{employee.address}</td>
-                <td className=" p-2 ">
-                  <button
-                    className=" text-green-400 pr-4"
-                    onClick={() => handleEditClick(employee)}
-                  >
-                   <Pencil size="18"/>
-                  </button>
-                  <button
-                    className="text-red-400"
-                    onClick={() => deleteEmployee(employee._id)}
-                  >
-                    <X size="18"/>
-                  </button>
-                </td>
-              </tr>
-            ))
-          ) : (
-            <tr>
-              <td colSpan="6" className="text-center p-4">
-                No employees found.
-              </td>
+      {/* --- Staff Table --- */}
+      <div className="bg-white border border-gray-100 rounded-sm overflow-x-auto shadow-sm">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="bg-[#FDFBF7] border-b border-gray-100">
+              <th className="p-4 text-[10px] font-bold tracking-widest uppercase text-gray-900">Portrait</th>
+              <th className="p-4 text-[10px] font-bold tracking-widest uppercase text-gray-900">Name</th>
+              <th className="p-4 text-[10px] font-bold tracking-widest uppercase text-gray-900">Role</th>
+              <th className="p-4 text-[10px] font-bold tracking-widest uppercase text-gray-900">Contact</th>
+              <th className="p-4 text-[10px] font-bold tracking-widest uppercase text-gray-900">Address</th>
+              <th className="p-4 text-[10px] font-bold tracking-widest uppercase text-center text-gray-900">Actions</th>
             </tr>
-          )}
-        </tbody>
-      </table>
-
-      
+          </thead>
+          <tbody>
+            {employees.length > 0 ? (
+              employees.map((employee) => (
+                <tr key={employee._id} className="border-b border-gray-50 last:border-0 hover:bg-[#F2EDE4]/30 transition-colors">
+                  <td className="p-4">
+                    <img className="w-10 h-10 object-cover rounded-full border border-gray-100 shadow-sm" src={employee.image} alt="" />
+                  </td>
+                  <td className="p-4">
+                    <p className="text-xs font-bold text-gray-900 uppercase tracking-tight">{employee.empName}</p>
+                    <p className="text-[9px] text-gray-400">{employee.empEmail}</p>
+                  </td>
+                  <td className="p-4">
+                    <span className="px-2 py-1 bg-[#F2EDE4] rounded-full text-[9px] font-bold text-[#003366] uppercase">
+                      {employee.role}
+                    </span>
+                  </td>
+                  <td className="p-4 text-xs text-gray-600">{employee.phone}</td>
+                  <td className="p-4 text-xs text-gray-500 truncate max-w-[150px]">{employee.address}</td>
+                  <td className="p-4">
+                    <div className="flex justify-center gap-3">
+                      <button onClick={() => handleEditClick(employee)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-full transition-colors">
+                        <Pencil size={15} />
+                      </button>
+                      <button onClick={() => deleteEmployee(employee._id)} className="p-2 text-red-500 hover:bg-red-50 rounded-full transition-colors">
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan="6" className="text-center p-12 text-gray-400 italic font-serif">Registry is currently empty.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };

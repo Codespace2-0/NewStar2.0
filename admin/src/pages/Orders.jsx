@@ -1,40 +1,33 @@
-import { useState, useEffect } from 'react';
-import axios from 'axios';
-import { backendUrl, currency } from '../App';
-import { toast } from 'react-toastify';
-import { assets } from '../assets/assets';
-import jsPDF from "jspdf";
+import { useState, useEffect } from "react";
+import axios from "axios";
+import { backendUrl, currency } from "../App";
+import { toast } from "react-toastify";
+import { assets } from "../assets/assets";
+import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
+import { RefreshCcw, FileText, Trash2, Package } from "lucide-react";
+import { addPdfLogo } from "../utils/pdf";
 
 const Orders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState("all");
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const fetchAllOrders = async () => {
-    // if (!token) {
-    //   setLoading(false);
-    //   return null;
-    // }
+  const brandBlue = "#003366";
+  const brandCream = "#F2EDE4";
 
-    console.log("HERE");
-    
+  const fetchAllOrders = async () => {
     try {
       setLoading(true);
-      const response = await axios.post(
-        backendUrl + '/api/orders/list', 
-        {}, 
-        // { headers: { token } }
-      );
-      
+      const response = await axios.post(backendUrl + "/api/orders/list", {});
       if (response.data.success) {
         setOrders(response.data.orders.reverse());
       } else {
         toast.error(response.data.message);
       }
     } catch (error) {
-      toast.error(error.message || 'Failed to fetch orders');
+      toast.error(error.message || "Failed to fetch orders");
     } finally {
       setLoading(false);
     }
@@ -42,265 +35,268 @@ const Orders = () => {
 
   const statusHandler = async (event, orderId, userId) => {
     try {
-      const response = await axios.post(
-        backendUrl + '/api/orders/status', 
-        { orderId, status: event.target.value, userId: userId }, 
-        // { headers: { token } }
-      );
-      
+      const response = await axios.post(backendUrl + "/api/orders/status", {
+        orderId,
+        status: event.target.value,
+        userId: userId,
+      });
       if (response.data.success) {
         toast.success(`Order status updated to ${event.target.value}`);
         await fetchAllOrders();
       }
     } catch (error) {
-      console.log(error);
-      toast.error(error.response?.data?.message || 'Failed to update status');
+      toast.error("Failed to update status");
     }
   };
 
   const deleteHandler = async (orderId) => {
-    if (window.confirm('Are you sure you want to delete this order? This action cannot be undone.')) {
+    if (
+      window.confirm(
+        "Are you sure you want to remove this order from the system?",
+      )
+    ) {
       try {
         setIsDeleting(true);
-        const response = await axios.post(
-          backendUrl + '/api/orders/delete',
-          { orderId },
-          // { headers: { token } }
-        );
-        
+        const response = await axios.post(backendUrl + "/api/orders/delete", {
+          orderId,
+        });
         if (response.data.success) {
-          toast.success('Order deleted successfully');
+          toast.success("Order deleted successfully");
           await fetchAllOrders();
-        } else {
-          toast.error(response.data.message);
         }
       } catch (error) {
-        console.log(error);
-        toast.error(error.response?.data?.message || 'Failed to delete order');
+        toast.error("Failed to delete order");
       } finally {
         setIsDeleting(false);
       }
     }
   };
 
-  const filterOrders = (orders) => {
-    if (filter === 'all') return orders;
-    return orders.filter(order => order.orderStatus === filter);
+  const handleDownload = () => {
+    const doc = new jsPDF();
+    addPdfLogo(doc, 10);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(20);
+    doc.setTextColor(0, 51, 102); // Midnight Blue
+    doc.text("Order Summary Report", 14, 25);
+
+    let y = 40;
+    orders.forEach((order, index) => {
+      if (y > 250) {
+        doc.addPage();
+        y = 25;
+      }
+      doc.setFontSize(12);
+      doc.setTextColor(0, 0, 0);
+      doc.text(`ORDER REF: ${order._id.substring(0, 8).toUpperCase()}`, 14, y);
+      doc.setFontSize(10);
+      doc.text(
+        `Customer: ${order.shippingInfo.name} | Status: ${order.orderStatus}`,
+        14,
+        y + 6,
+      );
+
+      autoTable(doc, {
+        startY: y + 10,
+        head: [["Item", "Size", "Qty", "Price", "Subtotal"]],
+        body: order.products.map((p) => [
+          p.product?.name || "Product",
+          p.size || "N/A",
+          p.quantity,
+          `LKR ${p.price.toLocaleString()}`,
+          `LKR ${(p.price * p.quantity).toLocaleString()}`,
+        ]),
+        headStyles: { fillColor: [0, 51, 102] },
+        styles: { fontSize: 9 },
+      });
+      y = doc.lastAutoTable.finalY + 15;
+    });
+    doc.save("NewStar_Orders.pdf");
   };
 
   useEffect(() => {
     fetchAllOrders();
   }, []);
 
-  const handleDownload = () => {
-    const doc = new jsPDF();
+  const filteredOrders =
+    filter === "all" ? orders : orders.filter((o) => o.orderStatus === filter);
 
-    // Add image at the top-right corner
-    const xPosition = doc.internal.pageSize.width - 50; // X position (Right-aligned)
-    const yPosition = 10; // Y position (Top of the page)
-    const imageWidth = 40; // Image width
-    const imageHeight = 20; // Image height
-
-    doc.addImage(assets.logo, 'PNG', xPosition, yPosition, imageWidth, imageHeight);
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(20);
-    doc.text("Order Summary Report", 14, 20);
-  
-    let y = 30;
-  
-    orders.forEach((order, index) => {
-      if (y > 270) {
-        doc.addPage();
-        y = 20;
-      }
-  
-      // Header Section
-      doc.setFontSize(14);
-      doc.setFont("helvetica", "bold");
-      doc.text(`Order #${index + 1}`, 14, y);
-      y += 8;
-  
-      doc.setFontSize(11);
-      doc.setFont("helvetica", "normal");
-  
-      doc.text(`Order ID: ${order._id}`, 14, y);
-      doc.text(`Date: ${new Date(order.createdAt).toLocaleDateString()}`, 110, y);
-      y += 6;
-  
-      doc.text(`Customer: ${order.shippingInfo.name}`, 14, y);
-      doc.text(`Status: ${order.orderStatus}`, 110, y);
-      y += 6;
-  
-      doc.text(`Email: ${order.shippingInfo.email}`, 14, y);
-      doc.text(`Total: LKR ${order.totalAmount.toFixed(2)}`, 110, y);
-      y += 6;
-
-      doc.text(`Time: ${new Date(order.createdAt).toLocaleTimeString()}`, 14, y);
-      y+=10
-
-      // Product Table
-      autoTable(doc, {
-        startY: y,
-        head: [["Product", "Qty", "Size", "Price","Product Total"]],
-        body: order.products.map((p) => [
-          p.product?.name || "Product",
-          p.quantity,
-          p.size || "-",
-          `LKR ${p.price.toFixed(2)}`,
-          `LKR ${(p.price*p.quantity).toFixed(2)}`,
-        ]),
-        theme: "striped",
-        styles: { fontSize: 10 },
-        headStyles: { fillColor: [41, 128, 185] }
-      });
-  
-      y = doc.lastAutoTable.finalY + 10;
-  
-      // Divider
-      doc.setDrawColor(200);
-      doc.line(14, y, 195, y);
-      y += 10;
-    });
-  
-    doc.save("order-report.pdf");
-  };
-  
-  
-
-  const filteredOrders = filterOrders(orders);
-
-  if (loading) {
-    return <div className="text-center py-10">Loading orders...</div>;
-  }
-
-  // if (!token) {
-  //   return <div className="text-center py-10">Please login to access admin panel</div>;
-  // }
-
-  if (!orders || orders.length === 0) {
-    return <div className="text-center py-10">No orders found</div>;
-  }
+  if (loading)
+    return (
+      <div className="text-center py-20 font-bold text-[#003366] tracking-widest uppercase">
+        Initializing Registry...
+      </div>
+    );
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-2">
-      <h2 className="text-2xl font-bold mb-4">Order List</h2>
-      <button
-        onClick={handleDownload}
-        className="px-4 py-2 bg-blue-600 text-white rounded mb-4"
-      >
-        Download as PDF
-      </button>
-      </div>
-      <div className="flex justify-between items-center mb-6">
-        <h3 className="text-2xl font-semibold">Order Management</h3>
-        <div className="flex items-center gap-3">
-          <span>Filter by status:</span>
-          <select 
-            value={filter} 
-            onChange={(e) => setFilter(e.target.value)}
-            className="p-2 border rounded"
-          >
-            <option value="all">All Orders</option>
-            <option value="Order Placed">Order Placed</option>
-            <option value="Packing">Packing</option>
-            <option value="Shipped">Shipped</option>
-            <option value="Out for delivery">Out for delivery</option>
-            <option value="Delivered">Delivered</option>
-          </select>
-          <button 
+    <div className="w-full">
+      {/* --- Page Header --- */}
+      <div className="flex flex-col md:flex-row items-center justify-between mb-10 gap-6">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 tracking-tight">
+            Order Management
+          </h2>
+          <p className="text-[10px] text-gray-500 uppercase tracking-[0.2em] mt-1">
+            Real-time fulfillment tracking
+          </p>
+        </div>
+
+        <div className="flex gap-3">
+          <button
             onClick={fetchAllOrders}
-            className="p-2 bg-gray-200 rounded hover:bg-gray-300"
+            className="p-2.5 bg-white border border-gray-200 rounded-sm hover:bg-gray-50 transition-all"
           >
-            Refresh
+            <RefreshCcw size={18} className="text-gray-600" />
+          </button>
+          <button
+            onClick={handleDownload}
+            className="flex items-center gap-2 px-6 py-2.5 text-white text-[10px] font-bold tracking-[0.15em] uppercase hover:bg-black transition-all shadow-lg shadow-[#003366]/20"
+            style={{ backgroundColor: brandBlue }}
+          >
+            <FileText size={14} />
+            Download PDF Report
           </button>
         </div>
       </div>
 
-      <div className="space-y-4">
-        {filteredOrders.map((order, index) => (
-          <div 
-            className="grid grid-cols-1 sm:grid-cols-[0.5fr_2fr_1fr] lg:grid-cols-[0.5fr_2fr_1fr_1fr_1fr] gap-3 items-start border-2 border-gray-200 p-5 md:p-8 my-3 md:my-4 text-xs sm:text-sm text-gray-700 rounded-lg" 
-            key={order._id || index}
+      {/* --- Filter Bar --- */}
+      <div className="flex items-center gap-4 mb-8 pb-4 border-b border-gray-100">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+          Status Filter:
+        </span>
+        <div className="flex gap-2">
+          {["all", "Processing", "Packing", "Shipped", "Delivered"].map(
+            (status) => (
+              <button
+                key={status}
+                onClick={() => setFilter(status)}
+                className={`px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-all border ${
+                  filter === status
+                    ? "bg-[#003366] text-white border-[#003366]"
+                    : "bg-white text-gray-500 border-gray-200 hover:border-gray-400"
+                }`}
+              >
+                {status}
+              </button>
+            ),
+          )}
+        </div>
+      </div>
+
+      {/* --- Orders List --- */}
+      <div className="space-y-6">
+        {filteredOrders.map((order) => (
+          <div
+            key={order._id}
+            className="bg-white border border-gray-100 rounded-sm overflow-hidden shadow-sm hover:shadow-md transition-shadow"
           >
-            <img className="w-12" src={assets.parcel_icon} alt="Parcel" />
-            
-            <div>
-              <div>
-                {order.products.map((item, idx) => (
-                  <p className="py-0.5" key={idx}>
-                    {item.product.name} x {item.quantity}
-                    {item.size && <span> {item.size} </span>}
-                    {/* {idx !== order.items._id - 1 && ","} */}
-                  </p>
-                ))}
-              </div>
-              <p className="mt-3 mb-2 font-medium">
-                {order.shippingInfo.name + " " + order.shippingInfo.address}
-              </p>
-              <div>
-                {/* <p>{order.shippingInfo.street + ","}</p> */}
-                <p>
-                  {order.shippingInfo.city + ", " + 
-                   order.shippingInfo.state + ", " + 
-                   order.shippingInfo.country + ", " + 
-                   order.shippingInfo.postalCode}
+            <div className="grid grid-cols-1 lg:grid-cols-[0.8fr_2fr_1.2fr_1.2fr] gap-6 p-6 lg:p-8">
+              {/* Icon & ID */}
+              <div className="flex flex-col items-center justify-center bg-[#FDFBF7] border-r border-gray-50 p-4">
+                <Package
+                  size={40}
+                  strokeWidth={1}
+                  className="text-[#003366] mb-2"
+                />
+                <p className="text-[9px] font-bold text-gray-400 uppercase tracking-tighter">
+                  REF: {order._id.substring(0, 8)}
                 </p>
               </div>
-              {/* <p>{order.address.phone}</p> */}
-              <p className="mt-2 text-xs text-gray-500">Order ID: {order._id}</p>
-            </div>
-            
-            <div>
-              {/* <p className="text-sm sm:text-[15px]">Items: {order.items.length}</p> */}
-              <p className="mt-3">Method: {order.paymentMethod}</p>
-              <p>Payment: {order.paymentInfo.status === "pending" ? 'Done' : 'Pending'}</p>
-              <p>Date: {new Date(order.createdAt).toLocaleDateString()}</p>
-            </div>
-            
-            <p className="text-sm sm:text-[15px] font-semibold">{currency}{order.paymentInfo.amount}</p>
-            
-            <div>
-              <select 
-                onChange={(event) => statusHandler(event, order._id, order.user._id)} 
-                value={order.status} 
-                className="p-2 font-semibold border rounded w-full"
-              >
-                <option value="Processing">Processing</option>
-                <option value="Packing">Packing</option>
-                <option value="Shipped">Shipped</option>
-                <option value="Out for delivery">Out for delivery</option>
-                <option value="Delivered">Delivered</option>
-              </select>
-              
-              <div className={`mt-3 p-2 text-center rounded text-white ${
-                order.orderStatus === 'Processing' ? 'bg-blue-500' :
-                order.orderStatus === 'Packing' ? 'bg-yellow-500' :
-                order.orderStatus === 'Shipped' ? 'bg-purple-500' :
-                order.orderStatus === 'Out for delivery' ? 'bg-orange-500' :
-                order.orderStatus === 'Delivered' ? 'bg-green-500' : 'bg-gray-500'
-              }`}>
-                {order.orderStatus}
+
+              {/* Items & Shipping */}
+              <div className="text-gray-900">
+                <div className="mb-4">
+                  {order.products.map((item, idx) => (
+                    <p
+                      key={idx}
+                      className="text-sm font-bold py-0.5 uppercase tracking-tight"
+                    >
+                      {item.product?.name}{" "}
+                      <span className="text-gray-400 text-xs">
+                        x{item.quantity}
+                      </span>
+                      {item.size && (
+                        <span className="ml-2 px-2 py-0.5 bg-gray-100 text-[9px]">
+                          {item.size}
+                        </span>
+                      )}
+                    </p>
+                  ))}
+                </div>
+                <div className="text-[11px] leading-relaxed">
+                  <p className="font-bold text-[#003366] uppercase mb-1">
+                    {order.shippingInfo.name}
+                  </p>
+                  <p className="text-gray-600">
+                    {order.shippingInfo.address}, {order.shippingInfo.city}
+                  </p>
+                  <p className="text-gray-600 uppercase tracking-widest">
+                    {order.shippingInfo.state}, {order.shippingInfo.postalCode}
+                  </p>
+                </div>
               </div>
-              
-              <button 
-                onClick={() => deleteHandler(order._id)}
-                disabled={isDeleting}
-                className="mt-3 p-2 bg-red-500 hover:bg-red-600 text-white rounded w-full transition disabled:opacity-50"
-              >
-                {isDeleting ? 'Deleting...' : 'Delete Order'}
-              </button>
+
+              {/* Logistics Details */}
+              <div className="text-[11px] space-y-2 border-l border-gray-50 pl-6">
+                <p className="text-gray-400 uppercase font-bold tracking-widest">
+                  Transaction
+                </p>
+                <p className="font-bold">
+                  Method:{" "}
+                  <span className="text-gray-600">{order.paymentMethod}</span>
+                </p>
+                <p className="font-bold">
+                  Status:{" "}
+                  <span
+                    className={
+                      order.paymentInfo.status === "pending"
+                        ? "text-orange-500"
+                        : "text-green-600"
+                    }
+                  >
+                    {order.paymentInfo.status.toUpperCase()}
+                  </span>
+                </p>
+                <p className="font-bold text-gray-900 mt-4">
+                  TOTAL: {currency}
+                  {order.paymentInfo.amount.toLocaleString()}
+                </p>
+              </div>
+
+              {/* Actions & Status Selection */}
+              <div className="flex flex-col gap-3 justify-center pl-6 border-l border-gray-50">
+                <select
+                  onChange={(e) => statusHandler(e, order._id, order.user?._id)}
+                  value={order.orderStatus}
+                  className="w-full p-2.5 text-[10px] font-bold uppercase tracking-widest border border-gray-200 outline-none focus:border-[#003366] cursor-pointer"
+                >
+                  <option value="Processing">Processing</option>
+                  <option value="Packing">Packing</option>
+                  <option value="Shipped">Shipped</option>
+                  <option value="Delivered">Delivered</option>
+                </select>
+
+                <div
+                  className="py-2 text-center text-[9px] font-bold uppercase tracking-[0.2em]"
+                  style={{ backgroundColor: brandCream, color: brandBlue }}
+                >
+                  Current: {order.orderStatus}
+                </div>
+
+                <button
+                  onClick={() => deleteHandler(order._id)}
+                  disabled={isDeleting}
+                  className="flex items-center justify-center gap-2 p-2.5 text-red-500 hover:bg-red-50 text-[10px] font-bold uppercase tracking-widest transition-colors"
+                >
+                  <Trash2 size={14} />
+                  Void Order
+                </button>
+              </div>
             </div>
           </div>
         ))}
       </div>
-      
-      {filteredOrders.length === 0 && (
-        <div className="text-center py-10">
-          No orders matching the selected filter
-        </div>
-      )}
     </div>
   );
 };

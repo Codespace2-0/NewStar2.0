@@ -3,8 +3,7 @@ import { assets } from "../assets/assets";
 import axios from "axios";
 import { backendUrl } from "../App";
 import { toast } from "react-toastify";
-import { use } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { convertUrlsToFiles } from "../utils/utils";
 
 const Add = ({ token }) => {
@@ -16,17 +15,39 @@ const Add = ({ token }) => {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
-  const [category, setCategory] = useState("Boy");
+  const [category, setCategory] = useState("Men");
   const [subCategory, setSubCategory] = useState("Topwear");
   const [bestseller, setBestseller] = useState(false);
   const [sizes, setSizes] = useState([]);
+
+  // --- New States ---
+  const [stock, setStock] = useState("");
+  const [supplier, setSupplier] = useState("");
+  const [suppliersList, setSuppliersList] = useState([]);
+
+  const brandBlue = "#003366";
   const location = useLocation();
   const id = location.state?.id;
 
+  // Fetch Suppliers List
   useEffect(() => {
-    if (id) {
-      fetchProduct(id);
-    }
+    const fetchSuppliers = async () => {
+      try {
+        const response = await axios.get(backendUrl + "/api/supplier/all", {
+          headers: { token },
+        });
+        if (response.data.success) {
+          setSuppliersList(response.data.suppliers);
+        }
+      } catch (error) {
+        toast.error("Could not load suppliers");
+      }
+    }; // Fixed brace here
+    fetchSuppliers();
+  }, [token]);
+
+  useEffect(() => {
+    if (id) fetchProduct(id);
   }, [id]);
 
   const fetchProduct = async (id) => {
@@ -34,7 +55,6 @@ const Add = ({ token }) => {
       const response = await axios.post(backendUrl + "/api/product/single", {
         productId: id,
       });
-
       if (response.data.success) {
         const product = response.data.product;
         setName(product.name);
@@ -44,32 +64,27 @@ const Add = ({ token }) => {
         setSubCategory(product.subCategory);
         setBestseller(product.bestseller);
         setSizes(product.sizes);
+        setStock(product.stock); // Load existing stock
+        setSupplier(product.supplier); // Load existing supplier ID
 
         const convertedImageUrls = await convertUrlsToFiles(product.image);
-
         if (convertedImageUrls.length > 0) {
           setImage1(convertedImageUrls[0]);
           setImage2(convertedImageUrls[1]);
           setImage3(convertedImageUrls[2]);
           setImage4(convertedImageUrls[3]);
         }
-      } else {
-        toast.error(response.data.message);
       }
     } catch (error) {
-      console.log(error);
-      toast.error(error.message);
+      toast.error("Failed to load product details");
     }
   };
 
   const onSubmitHandler = async (e) => {
     e.preventDefault();
-
     try {
       const formData = new FormData();
-      if (id) {
-        formData.append("productId", id);
-      }
+      if (id) formData.append("productId", id);
 
       formData.append("name", name);
       formData.append("description", description);
@@ -79,20 +94,24 @@ const Add = ({ token }) => {
       formData.append("bestseller", bestseller);
       formData.append("sizes", JSON.stringify(sizes));
 
+      // --- Append New Fields ---
+      formData.append("stock", stock);
+      formData.append("supplier", supplier);
+
       image1 && formData.append("image1", image1);
       image2 && formData.append("image2", image2);
       image3 && formData.append("image3", image3);
       image4 && formData.append("image4", image4);
 
-
       const response = await axios.post(
         backendUrl + "/api/product/add",
         formData,
-        { headers: { token } }
+        { headers: { token } },
       );
 
       if (response.data.success) {
         toast.success(response.data.message);
+        // Reset fields
         setName("");
         setDescription("");
         setImage1(false);
@@ -100,252 +119,216 @@ const Add = ({ token }) => {
         setImage3(false);
         setImage4(false);
         setPrice("");
-      } else {
-        toast.error(response.data.message);
+        setStock("");
+        setSupplier("");
+        setSizes([]);
       }
     } catch (error) {
-      console.log(error);
       toast.error(error.message);
     }
   };
 
-  console.log("image1", image1);
-
   return (
     <form
       onSubmit={onSubmitHandler}
-      className="flex flex-col items-start w-full gap-3"
+      className="flex flex-col items-start w-full gap-8 max-w-4xl"
     >
-      <div>
-        <p className="mb-2">Upload Image</p>
-
-        <div className="flex gap-2">
-          <label htmlFor="image1">
-            <img
-              className="w-20"
-              src={!image1 ? assets.upload_area : URL?.createObjectURL(image1)}
-              alt=""
-            />
-            <input
-              onChange={(e) => setImage1(e.target.files[0])}
-              type="file"
-              id="image1"
-              hidden
-            />
-          </label>
-          <label htmlFor="image2">
-            <img
-              className="w-20"
-              src={!image2 ? assets.upload_area : URL.createObjectURL(image2)}
-              alt=""
-            />
-            <input
-              onChange={(e) => setImage2(e.target.files[0])}
-              type="file"
-              id="image2"
-              hidden
-            />
-          </label>
-          <label htmlFor="image3">
-            <img
-              className="w-20"
-              src={!image3 ? assets.upload_area : URL.createObjectURL(image3)}
-              alt=""
-            />
-            <input
-              onChange={(e) => setImage3(e.target.files[0])}
-              type="file"
-              id="image3"
-              hidden
-            />
-          </label>
-          <label htmlFor="image4">
-            <img
-              className="w-20"
-              src={!image4 ? assets.upload_area : URL.createObjectURL(image4)}
-              alt=""
-            />
-            <input
-              onChange={(e) => setImage4(e.target.files[0])}
-              type="file"
-              id="image4"
-              hidden
-            />
-          </label>
-        </div>
-      </div>
-
+      {/* --- Image Upload Section --- */}
       <div className="w-full">
-        <p className="mb-2">Product name</p>
-        <input
-          onChange={(e) => setName(e.target.value)}
-          value={name}
-          className="w-full max-w-[500px] px-3 py-2"
-          type="text"
-          placeholder="Type here"
-          required
-        />
+        <p
+          className="text-xs font-bold tracking-widest uppercase mb-4"
+          style={{ color: brandBlue }}
+        >
+          Upload Imagery
+        </p>
+        <div className="flex gap-4">
+          {[image1, image2, image3, image4].map((img, index) => {
+            const setters = [setImage1, setImage2, setImage3, setImage4];
+            return (
+              <label
+                key={index}
+                htmlFor={`image${index + 1}`}
+                className="cursor-pointer"
+              >
+                <div
+                  className={`w-24 h-28 border-2 border-dashed flex items-center justify-center rounded-sm transition-all hover:bg-gray-50 ${!img ? "border-gray-200" : "border-[#003366]"}`}
+                >
+                  <img
+                    className="w-full h-full object-cover p-1"
+                    src={!img ? assets.upload_area : URL.createObjectURL(img)}
+                    alt=""
+                  />
+                </div>
+                <input
+                  onChange={(e) => setters[index](e.target.files[0])}
+                  type="file"
+                  id={`image${index + 1}`}
+                  hidden
+                />
+              </label>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="w-full">
-        <p className="mb-2">Product description</p>
-        <textarea
-          onChange={(e) => setDescription(e.target.value)}
-          value={description}
-          className="w-full max-w-[500px] px-3 py-2"
-          type="text"
-          placeholder="Write content here"
-          required
-        />
-      </div>
-
-      <div className="flex flex-col w-full gap-2 sm:flex-row sm:gap-8">
-        <div>
-          <p className="mb-2">Product category</p>
-          <select
-            onChange={(e) => setCategory(e.target.value)}
-            className="w-full px-3 py-2"
-            value={category}
-          >
-            <option value="Boy">Boy</option>
-            <option value="Girl">Girl</option>
-          </select>
-        </div>
-
-        <div>
-          <p className="mb-2">Sub category</p>
-          <select
-            onChange={(e) => setSubCategory(e.target.value)}
-            className="w-full px-3 py-2"
-            value={subCategory}
-          >
-            <option value="Topwear">Topwear</option>
-            <option value="Bottomwear">Bottomwear</option>
-            <option value="Winterwear">Winterwear</option>
-          </select>
-        </div>
-
-        <div>
-          <p className="mb-2">Product Price</p>
+      {/* --- Product Info Section --- */}
+      <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="md:col-span-2">
+          <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-2">
+            Inventory Name
+          </p>
           <input
-            onChange={(e) => setPrice(e.target.value)}
-            value={price}
-            className="w-full px-3 py-2 sm:w-[120px]"
-            type="Number"
-            placeholder="25"
+            onChange={(e) => setName(e.target.value)}
+            value={name}
+            className="w-full border-b border-gray-200 py-2 outline-none focus:border-[#003366] transition-all text-sm"
+            type="text"
+            required
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-2">
+            Design Description
+          </p>
+          <textarea
+            onChange={(e) => setDescription(e.target.value)}
+            value={description}
+            className="w-full border border-gray-100 p-3 outline-none focus:border-[#003366] transition-all text-sm h-32"
+            required
           />
         </div>
       </div>
 
-      <div>
-        <p className="mb-2">Product Sizes</p>
-        <div className="flex gap-3">
-          <div
-            onClick={() =>
-              setSizes((prev) =>
-                prev.includes("S")
-                  ? prev.filter((item) => item !== "S")
-                  : [...prev, "S"]
-              )
-            }
-          >
-            <p
-              className={`${
-                sizes.includes("S") ? "bg-pink-100" : "bg-slate-200"
-              } px-3 py-1 cursor-pointer`}
-            >
-              S
-            </p>
-          </div>
+      {/* --- Logistics Section (NEW) --- */}
+      <div className="w-full flex flex-wrap gap-8">
+        <div>
+          <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-2">
+            Price (Rs.)
+          </p>
+          <input
+            onChange={(e) => setPrice(e.target.value)}
+            value={price}
+            className="border border-gray-100 px-4 py-2 text-sm outline-none w-32"
+            type="Number"
+            required
+          />
+        </div>
 
-          <div
-            onClick={() =>
-              setSizes((prev) =>
-                prev.includes("M")
-                  ? prev.filter((item) => item !== "M")
-                  : [...prev, "M"]
-              )
-            }
-          >
-            <p
-              className={`${
-                sizes.includes("M") ? "bg-pink-100" : "bg-slate-200"
-              } px-3 py-1 cursor-pointer`}
-            >
-              M
-            </p>
-          </div>
+        <div>
+          <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-2">
+            Stock Count
+          </p>
+          <input
+            onChange={(e) => setStock(e.target.value)}
+            value={stock}
+            className="border border-gray-100 px-4 py-2 text-sm outline-none w-32"
+            type="Number"
+            required
+          />
+        </div>
 
-          <div
-            onClick={() =>
-              setSizes((prev) =>
-                prev.includes("L")
-                  ? prev.filter((item) => item !== "L")
-                  : [...prev, "L"]
-              )
-            }
+        <div className="flex-1 min-w-[200px]">
+          <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-2">
+            Supplier
+          </p>
+          <select
+            onChange={(e) => setSupplier(e.target.value)}
+            value={supplier}
+            className="w-full border border-gray-100 px-4 py-2 text-sm outline-none"
+            required
           >
-            <p
-              className={`${
-                sizes.includes("L") ? "bg-pink-100" : "bg-slate-200"
-              } px-3 py-1 cursor-pointer`}
-            >
-              L
-            </p>
-          </div>
-
-          <div
-            onClick={() =>
-              setSizes((prev) =>
-                prev.includes("XL")
-                  ? prev.filter((item) => item !== "XL")
-                  : [...prev, "XL"]
-              )
-            }
-          >
-            <p
-              className={`${
-                sizes.includes("XL") ? "bg-pink-100" : "bg-slate-200"
-              } px-3 py-1 cursor-pointer`}
-            >
-              XL
-            </p>
-          </div>
-
-          <div
-            onClick={() =>
-              setSizes((prev) =>
-                prev.includes("XXL")
-                  ? prev.filter((item) => item !== "XXL")
-                  : [...prev, "XXL"]
-              )
-            }
-          >
-            <p
-              className={`${
-                sizes.includes("XXL") ? "bg-pink-100" : "bg-slate-200"
-              } px-3 py-1 cursor-pointer`}
-            >
-              XXL
-            </p>
-          </div>
+            <option value="">Select Supplier</option>
+            {suppliersList.map((item) => (
+              <option key={item._id} value={item._id}>
+                {item.supplierName}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
-      {/* <div className="flex gap-2 mt-2">
+      {/* --- Taxonomy Section --- */}
+      <div className="w-full flex flex-wrap gap-8">
+        <div>
+          <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-2">
+            Category
+          </p>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="border border-gray-100 px-4 py-2 text-sm outline-none"
+          >
+            <option value="Men">Boy</option>
+            <option value="Women">Girl</option>
+          </select>
+        </div>
+
+        <div>
+          <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-2">
+            Type
+          </p>
+          <select
+            value={subCategory}
+            onChange={(e) => setSubCategory(e.target.value)}
+            className="border border-gray-100 px-4 py-2 text-sm outline-none"
+          >
+            <option value="Topwear">Topwear</option>
+            <option value="Bottomwear">Bottomwear</option>
+            <option value="Winterwear">Winterwear</option>
+            <option value="Fullsuit">Fullsuit</option>
+          </select>
+        </div>
+      </div>
+
+      {/* --- Sizing Selection --- */}
+      <div className="w-full">
+        <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-3">
+          Available Boutique Sizes
+        </p>
+        <div className="flex gap-2">
+          {["S", "M", "L", "XL", "XXL"].map((size) => (
+            <div
+              key={size}
+              onClick={() =>
+                setSizes((prev) =>
+                  prev.includes(size)
+                    ? prev.filter((item) => item !== size)
+                    : [...prev, size],
+                )
+              }
+              className={`w-12 h-12 flex items-center justify-center border text-[10px] font-bold transition-all cursor-pointer ${
+                sizes.includes(size)
+                  ? "bg-[#003366] text-white border-[#003366]"
+                  : "bg-white text-gray-400 border-gray-100"
+              }`}
+            >
+              {size}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3 py-2">
         <input
           onChange={() => setBestseller((prev) => !prev)}
           checked={bestseller}
           type="checkbox"
           id="bestseller"
+          className="accent-[#003366] w-4 h-4"
         />
-        <label className="cursor-pointer" htmlFor="bestseller">
-          Add to bestseller
+        <label
+          className="text-[10px] font-bold tracking-widest uppercase text-gray-600 cursor-pointer"
+          htmlFor="bestseller"
+        >
+          Feature in Best Sellers
         </label>
-      </div> */}
+      </div>
 
-      <button type="submit" className="py-3 mt-4 text-white bg-black w-28">
-        ADD
+      <button
+        type="submit"
+        className="px-12 py-4 bg-[#003366] text-white text-[10px] font-bold tracking-[0.2em] uppercase hover:opacity-80 transition-all shadow-xl shadow-[#003366]/10"
+      >
+        {id ? "UPDATE PRODUCT" : "PUBLISH TO STORE"}
       </button>
     </form>
   );

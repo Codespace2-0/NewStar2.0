@@ -1,301 +1,272 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "react-toastify";
 import Title from "./Title";
 import Rating from "./Rating";
-import { AiFillStar, AiOutlineStar } from "react-icons/ai";
-import ReviewSummary from "./ReviewSummary";
-import { FiSend } from 'react-icons/fi';
 
 const CustomerReview = () => {
+  // --- States ---
   const [reviews, setReviews] = useState([]);
-  const [reviews2, setReviews2] = useState([]);
-  const [input, setInput] = useState("");
-  const [rating, setRating] = useState(0);
   const [user, setUser] = useState(null);
-  const [editingReviewId, setEditingReviewId] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  // Form States (New Review)
+  const [input, setInput] = useState("");
+  const [rating, setRating] = useState(5);
+
+  // Edit States
+  const [editingId, setEditingId] = useState(null);
   const [editInput, setEditInput] = useState("");
   const [editRating, setEditRating] = useState(5);
-  const [hover, setHover] = useState(null);
 
-  const fetchUser = async () => {
-    try {
-      const usertoken = localStorage.getItem("token");
-      const response = await axios.get("http://localhost:5000/api/users/active", {
-        headers: {
-          Authorization: `Bearer ${usertoken}`,
-        },
-      });
-      setUser(response.data);
-    } catch (error) {
-      console.error("Error fetching active user data", error);
-    }
-  };
+  const brandBlue = "#003366";
 
-  const fetchReviews = async () => {
+  useEffect(() => {
+    fetchData();
+
+    // Handle cross-tab or same-tab storage updates
+    const handleStorageChange = () => {
+      const token = localStorage.getItem("token");
+      if (token) {
+        fetchUser();
+      } else {
+        setUser(null);
+      }
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+
+    // Custom event for same-window updates (since 'storage' event
+    // only fires across different tabs by default)
+    window.addEventListener("loginStateChange", handleStorageChange);
+
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener("loginStateChange", handleStorageChange);
+    };
+  }, []);
+
+  // --- Logic: Fetch Data ---
+  const fetchData = async () => {
     try {
-      const response = await axios.get("http://localhost:5000/api/reviews/");
-      const allReviews=response.data;
-      const limitedReviews=allReviews.slice(0,3);
-      setReviews2(allReviews);
-      setReviews(limitedReviews);
+      setLoading(true);
+      const token = localStorage.getItem("token");
+
+      // Fetch Reviews
+      const revResponse = await axios.get("http://localhost:5000/api/reviews/");
+      setReviews(revResponse.data.slice(0, 3)); // Display latest 3
+
+      // Fetch Active User (if token exists)
+      if (token) {
+        const userResponse = await axios.get(
+          "http://localhost:5000/api/users/active",
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        );
+        setUser(userResponse.data);
+      }
     } catch (error) {
-      console.error("Error fetching reviews:", error);
+      console.error("Data fetch error", error);
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchReviews();
-    fetchUser();  
+    fetchData();
   }, []);
 
-const totalReviews = reviews2.length;
-
-const averageRating =
-  totalReviews > 0
-    ? reviews2.reduce((sum, review) => sum + review.rating, 0) / totalReviews
-    : 0;
-
-  const handleSubmit = async () => {
-    if (input.trim()) {
-      try {
-        const usertoken = localStorage.getItem("token");
-        if (!usertoken) {
-          alert("You must be logged in to submit a review.");
-          return;
-        }
-
-        const response = await axios.post(
-          "http://localhost:5000/api/reviews/add",
-          { comment: input, rating },
-          { headers: { Authorization: `Bearer ${usertoken}` } }
-        );
-
-        // Update reviews list after submitting a new review
-        //setReviews((prevReviews) => [response.data.review, ...prevReviews]);
-
-        // Clear input and reset rating
-        setInput("");
-        setRating(0);
-        //location.reload();
-
-        await fetchUser();
-        await fetchReviews();
-        
-
-      } catch (error) {
-        console.error("Error adding review:", error.response?.data || error);
-        alert(error.response?.data?.message || "Something went wrong!");
-      }
+  // --- Logic: Handle Actions ---
+  const handleSubmitReview = async () => {
+    if (!input.trim()) return toast.warn("Please write a comment.");
+    try {
+      const token = localStorage.getItem("token");
+      const res = await axios.post(
+        "http://localhost:5000/api/reviews/add",
+        { comment: input, rating },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      setReviews((prev) => [res.data.review, ...prev.slice(0, 2)]);
+      setInput("");
+      setRating(5);
+      toast.success("Review published!");
+    } catch (err) {
+      toast.error("Review failed to post.");
     }
   };
 
   const handleDelete = async (id) => {
+    if (!window.confirm("Delete this review?")) return;
     try {
       const token = localStorage.getItem("token");
-      if (!token) {
-        alert("You must be logged in to delete a review.");
-        return;
-      }
-
       await axios.delete(`http://localhost:5000/api/reviews/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-
-      // Remove the deleted review from the state
-      setReviews((prevReviews) => prevReviews.filter((review) => review._id !== id));
-      //location.reload();
-
-      await fetchReviews();
-
-    } catch (error) {
-      console.error("Error deleting review:", error);
+      setReviews((prev) => prev.filter((r) => r._id !== id));
+      toast.info("Review deleted.");
+    } catch (err) {
+      toast.error("Delete failed.");
     }
-  };
-
-  const startEdit = (review) => {
-    setEditingReviewId(review._id);
-    setEditInput(review.comment);
-    setEditRating(review.rating);
-  };
-
-  const cancelEdit = () => {
-    setEditingReviewId(null);
-    setEditInput("");
-    setEditRating(5);
   };
 
   const handleUpdate = async (id) => {
     try {
       const token = localStorage.getItem("token");
-      if (!token) {
-        alert("You must be logged in to update a review.");
-        return;
-      }
-
-      const response = await axios.put(
+      const res = await axios.put(
         `http://localhost:5000/api/reviews/${id}`,
         { comment: editInput, rating: editRating },
-        { headers: { Authorization: `Bearer ${token}` } }
+        { headers: { Authorization: `Bearer ${token}` } },
       );
-
-      const updatedReview = response.data.review;
-
-      // Update the reviews state with the updated review
-      setReviews((prevReviews) =>
-        prevReviews.map((r) => (r._id === id ? updatedReview : r))
+      setReviews((prev) =>
+        prev.map((r) => (r._id === id ? res.data.review : r)),
       );
-
-      //location.reload();
-      await fetchReviews();
-
-      cancelEdit();
-    } catch (error) {
-      console.error("Error updating review:", error);
-      alert("Failed to update review.");
+      setEditingId(null);
+      toast.success("Review updated.");
+    } catch (err) {
+      toast.error("Update failed.");
     }
   };
 
-  const capitalizeSentence = (sentence) =>{
-    return sentence
-      .toLowerCase()
-      .split(" ")
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(" ");
-  }
+  if (loading)
+    return (
+      <div className="text-center py-20 opacity-50 uppercase tracking-widest text-xs">
+        Loading Reviews...
+      </div>
+    );
 
   return (
-    
-    <div className="my-10 ">
-      <div className="text-3xl">
-        <Title text1={"OUR HAPPY CUSTOMERS"} />
-        <div className="flex flex-wrap gap-4 ">
-          {reviews.length > 0 ? (
-            reviews.map((review) => (
-              <div key={review._id} className="flex-1 p-4 bg-white dark:bg-black border-[4px] dark:text-gray-200 border-[#A8FFAB] dark:border-[#4e8351] rounded-lg shadow-md max-w-sm pl-5 pt-5">
+    <div className="my-28 px-4 sm:px-[5vw] md:px-[7vw] lg:px-[5vw]">
+      <div className="text-center mb-16">
+        <Title text1={"TESTIMONIALS"} text2={"OF LOVE"} />
+        <p className="text-[11px] tracking-[0.3em] uppercase text-gray-400 mt-4">
+          Verified stories from our New Star family
+        </p>
+      </div>
 
-                {editingReviewId === review._id ? (
-                  <>
-                    <textarea
-                      className="w-full p-2 mt-2 border rounded dark:bg-black"
-                      rows={3}
-                      value={editInput}
-                      onChange={(e) => setEditInput(e.target.value)}
-                    />
-                    <select
-                      value={editRating}
-                      onChange={(e) => setEditRating(Number(e.target.value))}
-                      className="w-full mt-2 p-2 border rounded dark:bg-black"
-                    >
-                      <option value="1">⭐ - Poor</option>
-                      <option value="2">⭐⭐ - Fair</option>
-                      <option value="3">⭐⭐⭐ - Good</option>
-                      <option value="4">⭐⭐⭐⭐ - Very Good</option>
-                      <option value="5">⭐⭐⭐⭐⭐ - Excellent</option>
-                    </select>
+      {/* --- Display Grid --- */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+        <AnimatePresence mode="popLayout">
+          {reviews.map((review) => (
+            <motion.div
+              layout
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              key={review._id}
+              className="bg-white p-10 border border-gray-100 shadow-sm hover:shadow-md transition-all flex flex-col justify-between h-full"
+            >
+              <div>
+                <div className="flex justify-between items-center mb-6">
+                  <Rating
+                    value={
+                      editingId === review._id ? editRating : review.rating
+                    }
+                    onRatingChange={
+                      editingId === review._id ? setEditRating : null
+                    }
+                  />
+                  <span className="text-[9px] font-bold text-gray-300 uppercase">
+                    {new Date(review.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
 
-                    <div className="flex gap-2 mt-2">
+                {editingId === review._id ? (
+                  <textarea
+                    className="w-full text-sm border-b border-gray-200 outline-none p-2 italic"
+                    value={editInput}
+                    onChange={(e) => setEditInput(e.target.value)}
+                  />
+                ) : (
+                  <p className="text-gray-600 text-sm leading-relaxed italic font-serif">
+                    "{review.comment}"
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-8 pt-6 border-t border-gray-50 flex justify-between items-center">
+                <p className="text-[#003366] font-bold text-[11px] tracking-widest uppercase">
+                  {review.user.name}
+                </p>
+
+                {user?._id === review.user?._id && (
+                  <div className="flex gap-4">
+                    {editingId === review._id ? (
                       <button
                         onClick={() => handleUpdate(review._id)}
-                        className="px-4 py-2 text-white  bg-green-500 rounded-lg w-full"
+                        className="text-[9px] font-bold uppercase underline"
                       >
                         Save
                       </button>
+                    ) : (
                       <button
-                        onClick={cancelEdit}
-                        className="px-4 py-2 text-white bg-gray-500 rounded-lg w-full"
+                        onClick={() => {
+                          setEditingId(review._id);
+                          setEditInput(review.comment);
+                          setEditRating(review.rating);
+                        }}
+                        className="text-[9px] font-bold text-gray-400 uppercase"
                       >
-                        Cancel
+                        Edit
                       </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-lg text-center text-yellow-200 mb-5">
-                      <Rating value={review.rating} />
-                    </p>
-                    <p className="font-bold ">{(review.user.name).toUpperCase()}</p>
-                    <p className="mt-2 font-light text-xl poppins-extralight">{capitalizeSentence(review.comment)}</p>
-                    <p className="mt-2 font-light text-sm poppins-extralight">Reviewed On :{new Date(review.createdAt).toLocaleDateString()}</p>
-                    
-                  </>
-                )}
-
-                {user && user._id === review.user._id && (
-                  <div className="flex gap-2 py-4">
+                    )}
                     <button
                       onClick={() => handleDelete(review._id)}
-                      className="mt-2 px-4 py-2 text-white text-sm bg-red-500 rounded-lg w-1/2"
+                      className="text-[9px] font-bold text-red-300 uppercase"
                     >
                       Delete
                     </button>
-                    {editingReviewId !== review._id && (
-                      <button
-                        onClick={() => startEdit(review)}
-                        className="mt-2 px-4 py-2 text-white text-sm bg-blue-500 rounded-lg w-1/2"
-                      >
-                        Update
-                      </button>
-                    )}
                   </div>
                 )}
               </div>
-            ))
-          ) : (
-            <p className="text-center w-full">No reviews yet.</p>
-          )}
-        </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
 
-        {user ? (
-          <div className="flex lg:flex-row sm:flex-col flex-col gap-4">
-          <div className="p-4 mt-6 rounded-lg lg:w-1/2 sm:w-full w-full dark:text-gray-200">
+      {/* --- Review Input Form --- */}
+      <div className="mt-28 flex justify-center">
+        <div className="w-full max-w-xl bg-[#FDFBF7] p-12 border border-gray-100">
+          {user ? (
+            <div className="text-center space-y-8">
+              <h4
+                className="text-[11px] font-bold tracking-[0.4em] uppercase"
+                style={{ color: brandBlue }}
+              >
+                Share Your Experience
+              </h4>
 
-            <label className="block mt-2  text-2xl font-bold mb-6 ">Rate Us</label>
-            <div className="flex space-x-1 text-5xl mx-8">
-            {[1, 2, 3, 4, 5].map((star) => {
-            const isFilled = hover >= star || (!hover && rating >= star);
-            return (
-            <button
-              key={star}
-              type="button"
-              onClick={() => setRating(rating === star ? 0 : star)}
-              onMouseEnter={() => setHover(star)}
-              onMouseLeave={() => setHover(null)}
-              className="text-yellow-400 dark:text-yellow-200 transition-transform hover:scale-110"
-            >
-              {isFilled ? <AiFillStar /> : <AiOutlineStar />}
-            </button>
-            );
-            })}
-            </div>
+              <Rating value={rating} onRatingChange={setRating} />
 
-            <label className="block text-2xl font-bold mb-2 mt-8">Please leave us a Review</label>
-            <div className="relative">
               <textarea
-                className="w-full p-2 pr-10 rounded-lg text-lg dark:bg-black resize-none"
-                rows="3"
-                placeholder="Write your review here..."
+                className="w-full bg-transparent border-b border-gray-200 py-4 outline-none text-sm placeholder:italic text-center"
+                placeholder="How did we do?"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-              ></textarea>
-            
+              />
+
               <button
-                onClick={handleSubmit}
-                className="absolute bottom-4 right-4 text-[#85D375] dark:text-[#4e8351] hover:text-[#557258] dark:hover:text-[#a1c2a4]"
+                onClick={handleSubmitReview}
+                className="px-12 py-4 bg-[#003366] text-white text-[10px] font-bold tracking-[0.4em] uppercase hover:bg-black transition-all"
               >
-                <FiSend className="text-2xl" />
+                Post Review
               </button>
             </div>
-          </div>
-          <div className="p-4 mt-6 py-[2%] rounded-lg lg:w-1/2 sm:w-full w-full">
-            <p className="text-3xl font-bold text-center dark:text-gray-200">Review Summary</p>
-            <ReviewSummary averageRating={averageRating} totalReviews={totalReviews} reviews={reviews2}/>
-          </div>
-          </div>
-        ) : (
-          <p className="text-center text-red-500 mt-4">
-            You must be logged in to submit a review.
-          </p>
-        )}
+          ) : (
+            <div className="text-center">
+              <p className="text-gray-400 text-[10px] tracking-widest uppercase mb-4">
+                You must be signed in to leave a review
+              </p>
+              <button
+                onClick={() => (window.location.href = "/login")}
+                className="text-[#003366] font-bold text-[11px] underline"
+              >
+                SIGN IN
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

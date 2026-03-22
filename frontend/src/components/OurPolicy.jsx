@@ -1,56 +1,64 @@
-import { useEffect, useState } from 'react';
-import { assets } from '../assets/assets';
-
-const policies = [
-  {
-    img: assets.exchange_icon,
-    title: 'Easy Exchange Policy',
-    desc: 'We offer hassle free exchange policy',
-  },
-  {
-    img: assets.quality_icon,
-    title: '7 Days Return Policy',
-    desc: 'We provide 7 days free return policy',
-  },
-  {
-    img: assets.support_img,
-    title: 'Best customer support',
-    desc: 'We provide 24/7 customer support',
-  },
-];
+import { assets } from '../assets/assets'
+import { motion } from 'framer-motion'
 
 const OurPolicy = () => {
-  const [items, setItems] = useState(policies);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setItems((prev) => {
-        const [first, ...rest] = prev;
-        return [...rest, first];
-      });
-    }, 3000);
-
-    return () => clearInterval(interval);
-  }, []);
+  const brandBlue = "#003366";
 
   return (
-    <div className="w-full overflow-hidden py-20">
-      <div className="flex justify-center">
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-32 transition-all duration-700 ease-in-out">
-          {items.map((item, index) => (
-            <div
-              key={index}
-              className="w-[80%] sm:w-56 md:w-64 text-center flex-shrink-0 transition-transform duration-700 ease-in-out"
-            >
-              <img className="w-12 m-auto mb-5" src={item.img} alt={item.title} />
-              <p className="font-semibold text-sm md:text-base dark:text-gray-200">{item.title}</p>
-              <p className="text-gray-400 text-xs md:text-sm">{item.desc}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
+    <section className='bg-[#FDFBF7] py-24 px-4 sm:px-[5vw]'>
+      <div className='max-w-6xl mx-auto flex flex-col sm:flex-row justify-around gap-16 sm:gap-8 text-center'>
 
-export default OurPolicy;
+        {/* --- Exchange Policy --- */}
+        <motion.div 
+          whileHover={{ y: -5 }}
+          className='flex-1 flex flex-col items-center group'
+        >
+          <div className='w-20 h-20 bg-white rounded-full flex items-center justify-center mb-6 shadow-sm group-hover:shadow-md transition-all duration-300'>
+            <img className='w-8 opacity-80' src={assets.exchange_icon} alt="Exchange" />
+          </div>
+          <p className='font-bold text-[11px] tracking-[0.2em] uppercase mb-2' style={{ color: brandBlue }}>
+            Seamless Exchange
+          </p>
+          <p className='text-gray-500 text-xs leading-relaxed max-w-[200px]'>
+            We offer a hassle-free exchange process for all our little stars.
+          </p>
+        </motion.div>
+
+        {/* --- Return Policy --- */}
+        <motion.div 
+          whileHover={{ y: -5 }}
+          className='flex-1 flex flex-col items-center group'
+        >
+          <div className='w-20 h-20 bg-white rounded-full flex items-center justify-center mb-6 shadow-sm group-hover:shadow-md transition-all duration-300'>
+            <img className='w-8 opacity-80' src={assets.quality_icon} alt="Return" />
+          </div>
+          <p className='font-bold text-[11px] tracking-[0.2em] uppercase mb-2' style={{ color: brandBlue }}>
+            7-Day Returns
+          </p>
+          <p className='text-gray-500 text-xs leading-relaxed max-w-[200px]'>
+            Changed your mind? Return your items within 7 days, no questions asked.
+          </p>
+        </motion.div>
+
+        {/* --- Customer Support --- */}
+        <motion.div 
+          whileHover={{ y: -5 }}
+          className='flex-1 flex flex-col items-center group'
+        >
+          <div className='w-20 h-20 bg-white rounded-full flex items-center justify-center mb-6 shadow-sm group-hover:shadow-md transition-all duration-300'>
+            <img className='w-8 opacity-80' src={assets.support_img} alt="Support" />
+          </div>
+          <p className='font-bold text-[11px] tracking-[0.2em] uppercase mb-2' style={{ color: brandBlue }}>
+            Concierge Support
+          </p>
+          <p className='text-gray-500 text-xs leading-relaxed max-w-[200px]'>
+            Our dedicated team is here to assist you every step of the way.
+          </p>
+        </motion.div>
+
+      </div>
+    </section>
+  )
+}
+
+export default OurPolicy

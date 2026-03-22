@@ -14,14 +14,11 @@ const ShopContextProvider = (props) => {
   const [showSearch, setShowSearch] = useState(false);
   const [cartItems, setCartItems] = useState({});
   const [products, setProducts] = useState([]);
-  const [reviewStats, setReviewStats] = useState({ total: 0, average: 0 });
 
   useEffect(() => {
     getProductsData();
   }, []);
 
-
-  
   const addToCart = async (itemId, size) => {
     if (!size) {
       toast.error("Select product size");
@@ -106,8 +103,6 @@ const ShopContextProvider = (props) => {
     cartItems,
     getCartCount,
     getCartAmount,
-    reviewStats,
-    setReviewStats
   };
 
   return (

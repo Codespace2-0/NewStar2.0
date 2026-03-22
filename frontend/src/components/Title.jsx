@@ -1,10 +1,22 @@
+import React from 'react'
 
-
-const Title = ({ text1,text2 }) => {
+const Title = ({ text1, text2 }) => {
   return (
-    <div className='inline-flex gap-2 items-center mb-3'>
-      <p className='poppins-bold text-black dark:text-gray-200 '>{text1} </p>
-      <p className='poppins-bold text-gray-400 '>{text2} </p>
+    <div className='inline-flex gap-3 items-center mb-6'>
+      <div className='flex flex-col sm:flex-row items-center gap-2'>
+        {/* The first part: Light and Elegant */}
+        <p className='text-gray-400 font-light tracking-[0.2em] uppercase text-sm sm:text-base'>
+          {text1}
+        </p>
+        
+        {/* The second part: Bold Maisonette Blue */}
+        <p className='text-[#003366] font-bold tracking-[0.1em] uppercase text-sm sm:text-base'>
+          {text2}
+        </p>
+      </div>
+
+      {/* A stylish "Smart Line" that adds a high-end feel */}
+      <div className='w-10 sm:w-20 h-[1.5px] bg-[#003366] opacity-30'></div>
     </div>
   )
 }
